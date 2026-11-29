@@ -1,8 +1,8 @@
-# SOAHOEM Store — version 5 storefront states handover
+# SOAHOEM Store — version 6 customer account handover
 
 ## សេចក្ដីណែនាំ
 
-កំណែទី៥ នេះបង្កើតរូបរាងហាងតាមទំព័រសាធារណៈ និងទំព័រគណនីអតិថិជនរបស់ **soahoem.com** ដែលបានចូលពិនិត្យដោយមានសិទ្ធិ។ ទំព័រដែលបានពិនិត្យរួមមាន Home, Deposit, Gmail OTP, Order History ទាំងបីផ្ទាំង, My Profile និង API។ មិនបានចូលមើល Admin ឬទទួលបាន source code របស់គេហទំព័រដើមទេ ដូច្នេះផ្នែក Admin និងប្រព័ន្ធខាងក្រោយនៅក្នុងគម្រោងនេះជាការអនុវត្តដែលបង្កើតថ្មី។
+កំណែទី៦ នេះបង្កើតរូបរាងហាងតាមទំព័រសាធារណៈ និងទំព័រគណនីអតិថិជនរបស់ **soahoem.com** ដែលបានចូលពិនិត្យដោយមានសិទ្ធិ។ ទំព័រដែលបានពិនិត្យរួមមាន Home, Deposit, Gmail OTP, Order History ទាំងបីផ្ទាំង, My Profile និង API។ មិនបានចូលមើល Admin ឬទទួលបាន source code របស់គេហទំព័រដើមទេ ដូច្នេះផ្នែក Admin និងប្រព័ន្ធខាងក្រោយនៅក្នុងគម្រោងនេះជាការអនុវត្តដែលបង្កើតថ្មី។
 
 ប្រព័ន្ធនេះសម្រាប់សាកល្បង៖ គណនីទទួលបានសមតុល្យគំរូ **$25** ហើយទំនិញដែលប្រគល់ជូនមានតែទិន្នន័យ **DEMO-NOT-REAL**។ ការទិញ ការបញ្ចូលសមតុល្យ និងការអនុម័តទាំងអស់មិនមែនជាប្រតិបត្តិការប្រាក់ពិតទេ។ ការភ្ជាប់ ABA/KHQR និងការផ្គូផ្គងផ្នែក Admin ឬដំណាក់កាលដែលមិនទាន់បានឃើញ ត្រូវការការកំណត់បន្ថែម និងឯកសារ ឬរូបភាពយោងពីម្ចាស់គម្រោង។
 
@@ -15,11 +15,11 @@ The presentation follows those observed layouts, while the backend is this proje
 | Area | Included |
 | --- | --- |
 | Storefront | Account/tool catalog, monthly/lifetime selection, quantity and total calculation, dismissible announcements, reference tutorial/footer links, responsive layout, and light/dark theme selection. No storefront search/filter toolbar. |
-| Customer entry | Dedicated `/register` and `/login` pages with Khmer instructions, a primary Sites/ChatGPT account action, and an isolated customer-only demo. The guest header uses one reference-style Login/Register link. Customer navigation appears only while a user is signed in or exploring the customer demo. No sample password form or local password storage. |
+| Customer entry | Public `/register` and `/login` pages with real store-specific email/password accounts. Registration signs the customer in automatically. Returning customers use the same email/password without ChatGPT. The guest header retains its Login/Register link; customer navigation appears after authentication. An optional isolated demo remains available. |
 | Customer | Catalog home with top navigation; reference-style Deposit, three-tab Order History and Profile screens; demo purchases, order detail/TXT delivery, deposit requests/history and display-name editing. Support remains available through the app. |
 | Mail and API presentation | Gmail OTP service/history UI and API documentation layout. The mail service and external API-key authentication are not connected; the displayed API key is an explicit demo placeholder. |
 | Administrator | Custom dashboard, product creation/editing/archiving, demo inventory import, order/customer views, top-up approval or rejection, support replies, and store/settings editing. This is not a reproduction of the unseen source Admin interface. |
-| Persistent backend | Cloudflare D1 tables for users, products, inventory, orders, wallet transactions, top-ups, tickets and settings. Authenticated changes persist across reloads. |
+| Persistent backend | Cloudflare D1 tables for users, password credentials, expiring sessions, authentication throttling, products, inventory, orders, wallet transactions, top-ups, tickets and settings. Authenticated changes persist across reloads. |
 | Write safeguards | Server-side customer/admin authorization, customer record scoping, same-origin JSON mutations, integer-cent balances, atomic purchase batches, stock reservation, idempotent order requests and single-credit top-up review. |
 
 No external Facebook account creation, engagement automation, OTP extraction, or other executable account tools are shipped. Tool entries demonstrate catalog and license-purchase UI only. No real account credentials are included.
@@ -32,7 +32,7 @@ No external Facebook account creation, engagement automation, OTP extraction, or
 | `/deposit` | Top Up Wallet form beside an Important Notice area, payment-method presentation, Pay Now and a Deposit History table. Pay Now submits a **demo credit request** that requires Admin approval; it does not open or verify a real bank payment. |
 | `/purchase` | Service Availability heading, a compact Gmail OTP service card and a full-width Purchase History panel. The card follows the observed presentation, but Buy Now opens an explanation that the mail service is not connected. It creates no mailbox, OTP, order or charge. |
 | `/tools` | **Facebook Account**, **My Tools** and **Email History** tabs. Account and email history use a dark table header; My Tools uses a plain header and the My Licenses title. Existing local account/tool orders populate their corresponding tabs; email history remains empty because no mail-purchase service exists. Delivery buttons open this app's existing demo order details/download. |
-| `/profile` | Centered My Profile card with display-name editing and the observed Change Password field placement. The name update persists in the authenticated app. Password fields are disabled because authentication is managed through ChatGPT, with a visible explanation outside the card. |
+| `/profile` | Centered My Profile card with saved display-name editing. Password-account customers can change their password by supplying the current password and confirming a new one. Changing it revokes previous sessions. Existing platform accounts keep their original identity provider. |
 | `/api` | API documentation with a key strip and request/response sections. The strip shows a clearly fake placeholder. Examples target this site's **`/api/store`** endpoint using the signed-in browser session. They are displayed text, not automatic purchase requests, and do not reproduce or connect the original site's API credentials. |
 
 The inspected desktop customer content spans approximately **1,092px**. Order History uses a 38px tab row and an inset white history panel. The Gmail OTP reference has a roughly **350 × 196px** service card above a full-width history panel. These measurements describe observed desktop geometry; responsive tables scroll horizontally within their panels on narrow screens.
@@ -48,21 +48,31 @@ After successful sign-in, or in the clearly labeled customer demo, the same cata
 
 At the supplied wide desktop size, content and navbar use a **1392px** maximum width, three approximately **453px** product columns and **16px** grid gaps. The header remains 64px high for guests; the main content begins at 112px. The two announcements retain the screenshot's 164px and 176px minimum heights only at the wide breakpoint. The smaller single-row guest header remains usable on mobile.
 
-This is a presentation revision. It retains public storefront access, native ChatGPT identity, fixed-owner authorization and the customer-only in-memory demo introduced in version 4.
+Version 5 was a presentation revision retaining the version 4 authentication flow. Version 6 keeps the guest/customer layouts and replaces the public customer entry with direct store email/password accounts, as explicitly requested by the owner.
 
 ## Customer registration, sign-in and access
 
-Version 4 introduced the explicit customer entry; version 5 keeps those account pages and restores the screenshot-matched guest homepage. `/register` is the customer account-creation link and `/login` is the returning-customer link. Both use the existing **Sites “Continue with ChatGPT”** identity flow through a normal top-level anchor, returning to `/home`. The first successful authenticated visit creates the store account in D1, and later visits reopen the same account. No separate email/password system is implemented; the former sample credential forms have been replaced to avoid implying that they created saved accounts.
+**Version 6 removes ChatGPT from the customer registration and login journey.** `/register` creates a saved customer account from a name, email and store-specific password; `/login` signs into that account. A successful registration or login sets a server-managed cookie and opens `/home`. Customers need no ChatGPT account. Passwords are validated and hashed on the server; credentials and sessions are never kept in localStorage. The Sites integration remains available only for existing platform identities and the owner’s administrator entry.
+
+Email is a normalized sign-in identifier; this release does not send verification or password-recovery emails. Registration never attaches a password to an existing platform user by matching their email. Every password registration gets a separate customer identity and cannot obtain the administrator role. The profile page supports authenticated password changes with the current password.
 
 The homepage and account-entry pages are intended to be public for customer testing. Account records and administrative operations remain authenticated and authorized on the server. Public access does not grant access to customer orders, balances or the Admin panel.
 
 ### Administrator binding
 
-Before enabling public access, the deployed database was inspected. It already contained the initialized owner binding and its matching administrator record. Version 4 removes the automatic first-visitor ownership claim: `ensureUser` never writes `owner_user_id`. The existing bound owner keeps administrator access, and new visitors become customers. A missing owner binding also creates customers only; an uninitialized database cannot grant Admin to its first public visitor. Do not restore first-visitor claiming on a public deployment.
+Before enabling public access, the deployed database was inspected. It already contained the initialized owner binding and its matching administrator record. Version 4 removes the automatic first-visitor ownership claim: `ensureUser` never writes `owner_user_id`. The existing bound owner keeps administrator access, and new visitors become customers. A missing owner binding also creates customers only; an uninitialized database cannot grant Admin to its first public visitor. Do not restore first-visitor claiming on a public deployment. Password registration always creates a customer in a distinct identity namespace. The unauthenticated `/admin` page preserves a separate owner sign-in action; the public customer login and register pages do not expose that action.
 
 ### Saved customer account
 
-Select **Login/Register** on the homepage, then use the sign-in or registration page and continue through ChatGPT. This Site uses the platform-provided stable visitor identity for stored records. It never collects a Gmail or ChatGPT password. New authenticated customers receive **2,500 demo cents ($25)** once. Purchases, profiles and permitted requests are stored in D1, but the balance and inventory remain demonstrations rather than real money or account credentials.
+Select **Login/Register** on the homepage, then **បង្កើតគណនី** to register. Enter a name, email and a new password for this store, confirm it, and submit. The account opens automatically and remains available after logout or reload; login uses the same email and store password. New authenticated customers receive **2,500 demo cents ($25)** once. Purchases, profiles and permitted requests are stored in D1, but the balance and inventory remain demonstrations rather than real money or account credentials.
+
+### Authentication implementation
+
+The customer endpoint uses native `node:crypto` **scrypt N=32768, r=8, p=3**, a random 16-byte salt and a 32-byte hash. This parameter set follows an [OWASP scrypt alternative](https://cheatsheetseries.owasp.org/cheatsheets/Password_Storage_Cheat_Sheet.html#scrypt) and was verified against the installed Workers runtime; [Cloudflare documents native crypto support](https://developers.cloudflare.com/workers/runtime-apis/nodejs/crypto/). A bounded per-isolate queue permits one hashing operation at a time to control memory use. Passwords are 12–128 characters and are never trimmed or truncated.
+
+Sessions use random 32-byte tokens; only SHA-256 token hashes are stored in D1. Production cookies are `__Host-soahoem_session`, with `HttpOnly`, `Secure`, `SameSite=Lax`, `Path=/`, no Domain, and a seven-day expiry. Exact HTTP loopback development uses `soahoem_session_dev`. Auth responses are uncached. Password changes use credential versions, revoke earlier sessions and issue a new current session. A supplied invalid or revoked native cookie does not fall back to a different platform identity. The explicit owner sign-in action first clears a stale native session before opening the owner identity flow.
+
+Auth requests require same-origin JSON over HTTPS (except exact loopback development), with an actual streamed 8 KiB body limit. Persistent counters allow 10 login/register attempts per normalized email and 30 per IP in a 15-minute window; password changes allow 5 per user within that window, plus the IP limit. These controls are part of this application, independent of the preserved owner-only platform identity integration.
 
 ### Customer-only browser demonstration
 
@@ -95,7 +105,7 @@ Before any separately scoped live commerce deployment, the owner must supply the
 - `components/reference-account-forms.tsx`: observed Deposit and Profile presentation, demo deposit requests and saved display-name updates.
 - `components/reference-history.tsx`: three-tab order history and unconnected Gmail OTP interface.
 - `components/reference-api.tsx`: reference-style documentation for this app's session-authenticated `/api/store` endpoint, with explicit demo-key and OTP limitations.
-- `components/reference-auth.tsx`: customer registration/sign-in entry, persistent ChatGPT action and isolated customer demo.
+- `components/reference-auth.tsx`: customer email/password registration and sign-in, server error feedback, optional customer demo and separate owner-only entry.
 - `components/reference-tool-detail.tsx`: public tool details, license-period selection and calculated totals; entry routes are `/product/details/1` and `/product/details/2`.
 - `app/storefront.css`: public storefront styling.
 - `app/reference-auth.css`: reference-style login/register card styling.
@@ -104,12 +114,15 @@ Before any separately scoped live commerce deployment, the owner must supply the
 - `app/globals.css`: shared controls and custom Admin workspace styling.
 - `lib/reference-ui.ts`: presentation data used to match the public reference.
 - `app/api/store/route.ts`: bootstrap and mutation HTTP endpoint.
+- `app/api/auth/route.ts`, `lib/customer-auth.ts` and `lib/customer-auth-core.ts`: native customer credentials, password hashing, sessions, logout, password changes and authentication request guards.
+- `scripts/verification/customer-auth-smoke.mjs`: local-only real-cookie registration/login, order persistence and authorization regression checks.
+- `scripts/verification/customer-auth-worker.mjs`: the same API checks against the actual built Worker and isolated disposable D1 via Miniflare dispatchFetch.
 - `lib/store-server.ts`: authenticated business operations, seeding and role checks.
 - `lib/store-queries.ts`: transactional order/top-up SQL.
 - `lib/preview-store.ts`: isolated in-memory demonstration actions.
 - `lib/store-types.ts`: shared data contracts.
 - `db/schema.ts` and `drizzle/`: schema and migrations.
-- `app/chatgpt-auth.ts`: Sites authentication helpers; hosted sign-in remains platform-owned.
+- `app/chatgpt-auth.ts`: preserved Sites authentication helpers for existing identities and the administrator; new customers use the store authentication endpoint.
 
 ## Development and builds
 
@@ -147,6 +160,17 @@ node --import ./scripts/sites-env.mjs ./node_modules/wrangler/bin/wrangler.js d1
 Apply later pending migration files in order, substituting their paths. Do not replay a migration already applied. The `--local` command affects only the local preview database. Hosted migrations are applied through the Sites publication workflow. Do not commit local runtime state, generated credentials or environment secrets.
 
 ## Verification and limits
+
+**Version 6 native authentication verification passed:** the actual compiled Worker, running with disposable D1 and both schema migrations, passed seven integration groups covering registration, cookie sessions, normalized-email uniqueness, generic failed-login errors, customer-only authorization, simultaneous sign-ins, persistent demo purchases and idempotency, cross-customer order isolation, logout revocation, invalid-cookie/platform-identity precedence, password rotation and persistent throttling. A further database check confirmed the expected password hash format and no orphan registration records. Nineteen focused core validation checks and the bounded KDF queue checks also passed. TypeScript and the production build passed.
+
+The API integration uses the installed workerd runtime directly through Miniflare dispatchFetch; it does not depend on a browser-created identity or inject a signed-in customer into client state. The managed preview was accessible in the browser, but its loopback port was unavailable from the executor, so the full API test used the built Worker in an isolated local runtime instead. Browser review confirmed the direct email/password forms, login/register navigation and required-name feedback. In a 390px mobile frame, all four registration fields and the submit button fit without horizontal document overflow, with no ChatGPT customer link. No real customer password or payment was used.
+
+After a build, run the isolated integration check with:
+
+```sh
+node scripts/verification/customer-auth-worker.mjs
+```
+
 
 **Version 5 browser verification passed:** the anonymous catalog has one `Login/Register` link and no customer navigation or balance. Following that link opens `/login`; entering the customer demo replaces the link with Deposit, Gmail OTP, Order History, API, the $25 demo balance and the account menu. Logout restores the guest header. All seven account catalog cards remain available in both states.
 

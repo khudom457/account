@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState, type FormEvent } from "react";
-import { Send, Loader2 } from "lucide-react";
+import { Send, Loader2, Eye, EyeOff } from "lucide-react";
 import type { Bootstrap } from "@/lib/store-types";
 import { money } from "@/lib/store-types";
 import "@/app/reference-account-forms.css";
@@ -96,44 +96,89 @@ export function ReferenceDeposit({ data, mutate, busy }: ReferenceAccountFormPro
   </div>;
 }
 
-export function ReferenceProfile({ data, mutate, busy }: ReferenceAccountFormProps) {
+function ProfilePasswordField({ id, label, value, onChange, autoComplete, minLength, disabled, invalid, description }: { id: string; label: string; value: string; onChange: (value: string) => void; autoComplete: "current-password" | "new-password"; minLength?: number; disabled: boolean; invalid: boolean; description?: string }) {
+  const [visible, setVisible] = useState(false);
+  return <div className="raf-profile-password-field"><label className="raf-label" htmlFor={id}>{label}</label><div className="raf-password-input"><input className="raf-input" id={id} name={id} type={visible ? "text" : "password"} value={value} onChange={event => onChange(event.target.value)} autoComplete={autoComplete} minLength={minLength} maxLength={128} required disabled={disabled} aria-invalid={invalid} aria-describedby={description} /><button type="button" aria-label={`${visible ? "លាក់" : "បង្ហាញ"} ${label}`} aria-pressed={visible} onClick={() => setVisible(current => !current)} disabled={disabled}>{visible ? <EyeOff size={18} /> : <Eye size={18} />}</button></div></div>;
+}
+
+export function ReferenceProfile({ data, mutate, busy, preview = false }: ReferenceAccountFormProps & { preview?: boolean }) {
   const [name, setName] = useState(data.user?.name || "");
   const [error, setError] = useState("");
   const [success, setSuccess] = useState("");
   const [submitting, setSubmitting] = useState(false);
-  const locked = busy || submitting;
+  const [currentPassword, setCurrentPassword] = useState("");
+  const [newPassword, setNewPassword] = useState("");
+  const [confirmation, setConfirmation] = useState("");
+  const [passwordError, setPasswordError] = useState("");
+  const [passwordErrorField, setPasswordErrorField] = useState("");
+  const [passwordSuccess, setPasswordSuccess] = useState("");
+  const [passwordSubmitting, setPasswordSubmitting] = useState(false);
+  const locked = busy || submitting || passwordSubmitting;
+  const canChangePassword = !preview && data.user?.authProvider === "password";
   useEffect(() => { setName(data.user?.name || ""); }, [data.user?.id, data.user?.name]);
+  useEffect(() => { setCurrentPassword(""); setNewPassword(""); setConfirmation(""); setPasswordError(""); setPasswordErrorField(""); setPasswordSuccess(""); }, [data.user?.id]);
+  const clearPasswordFeedback = () => { setPasswordError(""); setPasswordErrorField(""); setPasswordSuccess(""); };
 
   const submit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     if (locked) return;
     setError(""); setSuccess("");
     const trimmed = name.trim();
-    if (!data.user) { setError("Please open your account before updating your profile."); return; }
-    if (!trimmed || trimmed.length > 100) { setError("Enter a display name containing 1–100 characters."); return; }
+    if (!data.user) { setError("សូមចូលគណនី មុនពេលកែព័ត៌មានរបស់អ្នក។"); return; }
+    if (!trimmed || trimmed.length > 100) { setError("សូមបញ្ចូលឈ្មោះពី ១ ដល់ ១០០ តួអក្សរ។"); return; }
     setSubmitting(true);
     try {
-      await mutate({ action: "profile.save", name: trimmed }, "Your profile name has been updated.");
-      setSuccess("Your display name has been updated.");
+      await mutate({ action: "profile.save", name: trimmed }, "ឈ្មោះរបស់អ្នកត្រូវបានរក្សាទុក។");
+      setSuccess("ឈ្មោះរបស់អ្នកត្រូវបានរក្សាទុក។");
     } catch (failure) {
-      setError(failure instanceof Error ? failure.message : "Your profile could not be updated. Please try again.");
+      setError(failure instanceof Error ? failure.message : "មិនអាចរក្សាទុកបាន។ សូមព្យាយាមម្ដងទៀត។");
     } finally { setSubmitting(false); }
+  };
+
+  const changePassword = async (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    if (locked || !canChangePassword) return;
+    clearPasswordFeedback();
+    const form = event.currentTarget;
+    const invalid = (field: string, message: string) => { setPasswordErrorField(field); setPasswordError(message); (form.elements.namedItem(field) as HTMLInputElement | null)?.focus(); };
+    if (!currentPassword || currentPassword.length > 128) { invalid("raf-current-password", "សូមបញ្ចូលពាក្យសម្ងាត់បច្ចុប្បន្ន។"); return; }
+    if (newPassword.length < 12 || newPassword.length > 128) { invalid("raf-new-password", "ពាក្យសម្ងាត់ថ្មីត្រូវមានពី ១២ ដល់ ១២៨ តួអក្សរ។"); return; }
+    if (newPassword !== confirmation) { invalid("raf-confirm-password", "ពាក្យសម្ងាត់ទាំងពីរមិនដូចគ្នាទេ។ សូមពិនិត្យម្ដងទៀត។"); return; }
+    setPasswordSubmitting(true);
+    try {
+      const response = await fetch("/api/auth", { method: "POST", credentials: "same-origin", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ action: "password.change", currentPassword, newPassword }) });
+      const body = await response.json().catch(() => null) as { ok?: boolean; error?: string } | null;
+      if (!response.ok || !body?.ok) throw new Error(body?.error || "មិនអាចប្ដូរពាក្យសម្ងាត់បាន។ សូមព្យាយាមម្ដងទៀត។");
+      setCurrentPassword(""); setNewPassword(""); setConfirmation("");
+      setPasswordSuccess("ពាក្យសម្ងាត់ត្រូវបានប្ដូររួចរាល់។ ការចូលគណនីលើឧបករណ៍ផ្សេងទៀតត្រូវបានបញ្ចប់។");
+    } catch (failure) {
+      setPasswordError(failure instanceof Error ? failure.message : "មិនអាចភ្ជាប់បាន។ សូមព្យាយាមម្ដងទៀត។");
+    } finally { setPasswordSubmitting(false); }
   };
 
   return <div className="reference-account-forms reference-profile">
     <section className="raf-profile-card" aria-labelledby="raf-profile-title">
       <header><h2 id="raf-profile-title">My Profile</h2></header>
-      <form className="raf-profile-body" onSubmit={submit}>
-        <div className="raf-profile-name"><label className="raf-label" htmlFor="raf-profile-name">Name</label><input className="raf-input" id="raf-profile-name" type="text" value={name} onChange={event => { setName(event.target.value); setError(""); setSuccess(""); }} required maxLength={100} disabled={locked} autoComplete="name" /></div>
+      <div className="raf-profile-body">
+        <form className="raf-profile-details-form" onSubmit={submit} aria-busy={submitting}>
+          <div className="raf-profile-name"><label className="raf-label" htmlFor="raf-profile-name">ឈ្មោះ / Name</label><input className="raf-input" id="raf-profile-name" type="text" value={name} onChange={event => { setName(event.target.value); setError(""); setSuccess(""); }} required maxLength={100} disabled={locked} autoComplete="name" /></div>
+          <div className="raf-profile-email"><label className="raf-label" htmlFor="raf-profile-email">អ៊ីមែល / Email</label><input className="raf-input" id="raf-profile-email" type="email" value={data.user?.email || ""} readOnly autoComplete="email" /></div>
+          <button className="raf-primary raf-profile-submit" type="submit" disabled={locked}>{submitting && <Loader2 className="raf-spin" size={15} />}រក្សាទុកឈ្មោះ</button>
+          {error && <p className="raf-feedback raf-feedback-error" role="alert">{error}</p>}
+          {success && <p className="raf-feedback raf-feedback-success" role="status">{success}</p>}
+        </form>
         <hr />
-        <h3>Change Password</h3>
-        <div className="raf-profile-new-password"><label className="raf-label" htmlFor="raf-new-password">New Password</label><input className="raf-input raf-disabled-password" id="raf-new-password" type="password" placeholder="New password" disabled autoComplete="off" aria-describedby="raf-password-note" /></div>
-        <div className="raf-profile-confirm-password"><label className="raf-label" htmlFor="raf-confirm-password">Confirm Password</label><input className="raf-input raf-disabled-password" id="raf-confirm-password" type="password" placeholder="Confirm password" disabled autoComplete="off" aria-describedby="raf-password-note" /></div>
-        <button className="raf-primary raf-profile-submit" type="submit" disabled={locked}>{locked && <Loader2 className="raf-spin" size={15} />}Update Profile</button>
-      </form>
+        <h3>ប្ដូរពាក្យសម្ងាត់ / Change Password</h3>
+        {canChangePassword ? <form className="raf-password-form" onSubmit={changePassword} noValidate aria-busy={passwordSubmitting}>
+          <ProfilePasswordField id="raf-current-password" label="ពាក្យសម្ងាត់បច្ចុប្បន្ន / Current password" value={currentPassword} onChange={value => { setCurrentPassword(value); clearPasswordFeedback(); }} autoComplete="current-password" disabled={locked} invalid={passwordErrorField === "raf-current-password"} description={passwordErrorField === "raf-current-password" ? "raf-password-error" : undefined} />
+          <ProfilePasswordField id="raf-new-password" label="ពាក្យសម្ងាត់ថ្មី / New password" value={newPassword} onChange={value => { setNewPassword(value); clearPasswordFeedback(); }} autoComplete="new-password" minLength={12} disabled={locked} invalid={passwordErrorField === "raf-new-password"} description={passwordErrorField === "raf-new-password" ? "raf-password-error" : "raf-password-help"} />
+          <ProfilePasswordField id="raf-confirm-password" label="បញ្ជាក់ពាក្យសម្ងាត់ថ្មី / Confirm password" value={confirmation} onChange={value => { setConfirmation(value); clearPasswordFeedback(); }} autoComplete="new-password" minLength={12} disabled={locked} invalid={passwordErrorField === "raf-confirm-password"} description={passwordErrorField === "raf-confirm-password" ? "raf-password-error" : undefined} />
+          <p className="raf-password-help" id="raf-password-help">ពាក្យសម្ងាត់ថ្មីសម្រាប់ហាងនេះត្រូវមានពី ១២ ដល់ ១២៨ តួអក្សរ។</p>
+          {passwordError && <p className="raf-feedback raf-feedback-error" id="raf-password-error" role="alert">{passwordError}</p>}
+          {passwordSuccess && <p className="raf-feedback raf-feedback-success" role="status">{passwordSuccess}</p>}
+          <button className="raf-primary raf-profile-submit" type="submit" disabled={locked}>{passwordSubmitting && <Loader2 className="raf-spin" size={15} />}{passwordSubmitting ? "កំពុងប្ដូរ…" : "ប្ដូរពាក្យសម្ងាត់"}</button>
+        </form> : <p className="raf-password-unavailable">{preview ? <>គណនីសាកល្បងមិនមានពាក្យសម្ងាត់ទេ។ <a href="/register" target="_top">បង្កើតគណនី</a> ដើម្បីរក្សាទុកព័ត៌មានរបស់អ្នក។</> : "គណនីនេះចូលដោយមិនប្រើពាក្យសម្ងាត់នៅហាង។ សូមគ្រប់គ្រងការចូលពីគណនីម្ចាស់ហាងរបស់អ្នក។"}</p>}
+      </div>
     </section>
-    <p id="raf-password-note" className="raf-profile-note">Passwords are managed by your ChatGPT account.<br />Only your display name is updated here.</p>
-    {error && <p className="raf-feedback raf-feedback-error raf-profile-feedback" role="alert">{error}</p>}
-    {success && <p className="raf-feedback raf-feedback-success raf-profile-feedback" role="status">{success}</p>}
   </div>;
 }

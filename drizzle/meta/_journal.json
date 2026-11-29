@@ -8,6 +8,13 @@
       "when": 1795916119638,
       "tag": "0000_foamy_wasp",
       "breakpoints": true
+    },
+    {
+      "idx": 1,
+      "version": "6",
+      "when": 1795924109557,
+      "tag": "0001_careless_wallow",
+      "breakpoints": true
     }
   ]
 }

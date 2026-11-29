@@ -82,3 +82,27 @@ export const tickets = sqliteTable("store_tickets", {
   reply: text("reply").notNull().default(""),
   createdAt: text("created_at").notNull(),
 }, t => [index("tickets_user_idx").on(t.userId), check("ticket_status_valid", sql`${t.status} IN ('open', 'closed')`)]);
+
+// Password identities are separate from platform identities; email never links the two realms.
+export const customerCredentials = sqliteTable("customer_credentials", {
+  userId: text("user_id").primaryKey().references(() => users.id, { onDelete: "cascade" }),
+  emailNormalized: text("email_normalized").notNull(),
+  passwordHash: text("password_hash").notNull(),
+  version: integer("version").notNull().default(1),
+  createdAt: integer("created_at").notNull(),
+  updatedAt: integer("updated_at").notNull(),
+}, t => [uniqueIndex("customer_email_unique").on(t.emailNormalized), check("customer_auth_version_positive", sql`${t.version} > 0`)]);
+
+export const customerSessions = sqliteTable("customer_sessions", {
+  tokenHash: text("token_hash").primaryKey(),
+  userId: text("user_id").notNull().references(() => customerCredentials.userId, { onDelete: "cascade" }),
+  credentialVersion: integer("credential_version").notNull(),
+  createdAt: integer("created_at").notNull(),
+  expiresAt: integer("expires_at").notNull(),
+}, t => [index("customer_sessions_user_idx").on(t.userId), index("customer_sessions_expiry_idx").on(t.expiresAt)]);
+
+export const customerAuthLimits = sqliteTable("customer_auth_limits", {
+  key: text("key").primaryKey(),
+  attempts: integer("attempts").notNull(),
+  expiresAt: integer("expires_at").notNull(),
+}, t => [index("customer_auth_limits_expiry_idx").on(t.expiresAt), check("customer_auth_attempts_positive", sql`${t.attempts} > 0`)]);

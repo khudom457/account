@@ -1,5 +1,6 @@
 import { env } from "cloudflare:workers";
 import { getChatGPTUser, type ChatGPTUser } from "@/app/chatgpt-auth";
+import { getCustomerAuthState } from "./customer-auth";
 import type { Bootstrap, Product, StoreSettings, StoreUser, Order, Topup, StoreTransaction, Ticket } from "./store-types";
 import { INSERT_ORDER, RESERVE_INVENTORY, DEBIT_ORDER, RECORD_ORDER_TRANSACTION, REVIEW_TOPUP, CREDIT_TOPUP, RECORD_TOPUP_TRANSACTION } from "./store-queries";
 
@@ -95,9 +96,13 @@ async function ensureUser(identity: ChatGPTUser): Promise<StoreUser> {
   return mapUser(row);
 }
 async function currentUser(required = false): Promise<StoreUser | null> {
+  const customer = await getCustomerAuthState();
+  if (customer.user) return customer.user;
+  // An expired/revoked native cookie must not switch the browser into a signed-in platform owner.
+  if (customer.hasSessionCookie) { if (required) throw new StoreError("Your session expired. Please sign in again.",401); return null; }
   const identity = await getChatGPTUser();
   if (!identity) { if (required) throw new StoreError("Please sign in to continue.",401); return null; }
-  return ensureUser(identity);
+  return { ...await ensureUser(identity), authProvider: "chatgpt" };
 }
 const ordersQuery = "SELECT o.*,p.kind AS product_kind,u.name AS user_name,u.email,COALESCE((SELECT json_group_array(i.content) FROM store_inventory i WHERE i.order_id=o.id),'[]') AS delivery_json FROM store_orders o JOIN store_users u ON u.id=o.user_id LEFT JOIN store_products p ON p.id=o.product_id";
 const topupsQuery = "SELECT t.*,u.name AS user_name,u.email FROM store_topups t JOIN store_users u ON u.id=t.user_id";
