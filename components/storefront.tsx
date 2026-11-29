@@ -1,7 +1,7 @@
 "use client";
 
 import { ReactNode, useEffect, useRef, useState } from "react";
-import { X, Sun, Moon, Monitor, Menu, UserRound, Check, Send, CreditCard, ShoppingBag, LogOut } from "lucide-react";
+import { X, Sun, Moon, Monitor, Menu, UserRound, Check, Send, CreditCard, ShoppingBag, LogIn, LogOut } from "lucide-react";
 import { money, type Bootstrap, type Product } from "../lib/store-types";
 import { originalAnnouncement, referenceAnnouncement, referenceProduct } from "../lib/reference-ui";
 import ReferenceToolDetail, { type ToolPlanSelection } from "./reference-tool-detail";
@@ -37,7 +37,8 @@ function HighlightLine({ text }: { text: string }) {
 export default function Storefront({ data, detail, children, activeView, onLogout, onBuy, onNavigate, onDetails, dark, onToggleTheme }: Props) {
   const [hidden, setHidden] = useState<string[]>([]);
   const [themeMenu, setThemeMenu] = useState(false);
-  const [themeMode, setThemeMode] = useState<"light" | "dark" | "system">(dark ? "dark" : "light");
+  const [themeMode, setThemeMode] = useState<"light" | "dark" | "system">("system");
+  const [themeReady, setThemeReady] = useState(false);
   const [mobileMenu, setMobileMenu] = useState(false);
   const [userMenu, setUserMenu] = useState(false);
   const userMenuRef = useRef<HTMLDivElement>(null);
@@ -48,8 +49,32 @@ export default function Storefront({ data, detail, children, activeView, onLogou
     document.addEventListener("mousedown", close); document.addEventListener("keydown", escape);
     return () => { document.removeEventListener("mousedown", close); document.removeEventListener("keydown", escape); };
   }, []);
-  useEffect(() => { if (themeMode !== "system") setThemeMode(dark ? "dark" : "light"); }, [dark]);
-  const selectTheme = (mode: "light" | "dark" | "system") => { const next = mode === "system" ? window.matchMedia("(prefers-color-scheme: dark)").matches : mode === "dark"; setThemeMode(mode); if (next !== dark) onToggleTheme(); setThemeMenu(false); };
+  useEffect(() => {
+    const savedMode = localStorage.getItem("soahoem-theme-mode");
+    const savedTheme = localStorage.getItem("soahoem-theme");
+    const mode = savedMode === "system" ? "system" : savedTheme === "light" || savedTheme === "dark" ? savedTheme : "system";
+    setThemeMode(mode);
+    localStorage.setItem("soahoem-theme-mode", mode);
+    setThemeReady(true);
+  }, []);
+  useEffect(() => {
+    if (!themeReady) return;
+    const preference = window.matchMedia("(prefers-color-scheme: dark)");
+    const syncTheme = () => {
+      const next = themeMode === "system" ? preference.matches : themeMode === "dark";
+      if (next !== dark) onToggleTheme();
+    };
+    syncTheme();
+    if (themeMode !== "system") return;
+    preference.addEventListener("change", syncTheme);
+    return () => preference.removeEventListener("change", syncTheme);
+  }, [themeReady, themeMode, dark, onToggleTheme]);
+  const selectTheme = (mode: "light" | "dark" | "system") => {
+    localStorage.setItem("soahoem-theme-mode", mode);
+    if (mode !== "system") localStorage.setItem("soahoem-theme", mode);
+    setThemeMode(mode);
+    setThemeMenu(false);
+  };
   const products = data.products.filter(p => p.active).map(referenceProduct);
   const accounts = products.filter(p => p.kind === "account");
   const tools = products.filter(p => p.kind === "tool");
@@ -67,11 +92,11 @@ export default function Storefront({ data, detail, children, activeView, onLogou
       {data.user && <nav className="sf-customer-nav" aria-label="Customer navigation">{customerNav.map(([view,label]) => <button key={view} className={activeView === view ? "sf-active" : ""} aria-current={activeView === view ? "page" : undefined} onClick={() => navigate(view)}>{label}</button>)}</nav>}
       <div className="sf-header-actions">
         {data.user && <button className="sf-balance-chip" onClick={() => navigate("wallet")} aria-label={`Balance ${money(data.user.balanceCents)}`}>{money(data.user.balanceCents)}</button>}
-        <div className="sf-theme-switcher" ref={themeRef}><button className="sf-icon-button" aria-label="Choose color theme" aria-haspopup="menu" aria-expanded={themeMenu} onClick={() => { setThemeMenu(!themeMenu); setUserMenu(false); }}>{dark ? <Moon size={23} /> : <Sun size={23} />}</button>{themeMenu && <div className="sf-theme-menu" role="menu">{([['light','Light',Sun],['dark','Dark',Moon],['system','System',Monitor]] as const).map(([mode,label,Icon]) => <button role="menuitemradio" aria-checked={themeMode === mode} className={themeMode === mode ? "sf-selected" : ""} key={mode} onClick={() => selectTheme(mode)}><Icon size={18} />{label}{themeMode === mode && <Check size={15} />}</button>)}</div>}</div>
-        {data.user ? <div className="sf-user-switcher" ref={userMenuRef}><button className="sf-user-avatar" id="sf-user-menu-trigger" aria-label="Open account menu" aria-haspopup="menu" aria-expanded={userMenu} onClick={() => { setUserMenu(!userMenu); setThemeMenu(false); }}><svg viewBox="0 0 40 40" width="40" height="40" aria-hidden="true"><circle cx="20" cy="20" r="20" fill="#d7e5ff" /><circle cx="20" cy="14.5" r="7.4" fill="#3983e8" /><path d="M6 35c.9-8.4 6.1-12.3 14-12.3S33.1 26.6 34 35a20 20 0 0 1-28 0z" fill="#3983e8" /></svg></button>{userMenu && <div className="sf-user-menu" role="menu" aria-labelledby="sf-user-menu-trigger"><div className="sf-user-identity"><strong title={data.user.name}>{data.user.name}</strong><small title={data.user.email}>{data.user.email}</small></div><div className="sf-user-menu-links"><button role="menuitem" onClick={() => navigate("profile")}><UserRound size={17} />My Profile</button><button role="menuitem" onClick={() => navigate("wallet")}><CreditCard size={17} />Deposit</button><button role="menuitem" onClick={() => navigate("gmail-otp")}><ShoppingBag size={17} />My Orders</button></div><button className="sf-logout" role="menuitem" disabled={!onLogout} onClick={logout}><LogOut size={17} />Logout</button></div>}</div> : <nav className="sf-auth-links" aria-label="ចូល និងបង្កើតគណនី"><a className="sf-signin-link" href="/login" target="_top">ចូលគណនី</a><a className="sf-button sf-create-account" href="/register" target="_top"><UserRound size={18} /><span>បង្កើតគណនី</span></a></nav>}
+        <div className="sf-theme-switcher" ref={themeRef}><button className="sf-icon-button" aria-label="Choose color theme" aria-haspopup="menu" aria-expanded={themeMenu} onClick={() => { setThemeMenu(!themeMenu); setUserMenu(false); }}>{themeMode === "system" ? <Monitor size={20} /> : dark ? <Moon size={23} /> : <Sun size={23} />}</button>{themeMenu && <div className="sf-theme-menu" role="menu">{([['light','Light',Sun],['dark','Dark',Moon],['system','System',Monitor]] as const).map(([mode,label,Icon]) => <button role="menuitemradio" aria-checked={themeMode === mode} className={themeMode === mode ? "sf-selected" : ""} key={mode} onClick={() => selectTheme(mode)}><Icon size={18} />{label}{themeMode === mode && <Check size={15} />}</button>)}</div>}</div>
+        {data.user ? <div className="sf-user-switcher" ref={userMenuRef}><button className="sf-user-avatar" id="sf-user-menu-trigger" aria-label="Open account menu" aria-haspopup="menu" aria-expanded={userMenu} onClick={() => { setUserMenu(!userMenu); setThemeMenu(false); }}><svg viewBox="0 0 40 40" width="40" height="40" aria-hidden="true"><circle cx="20" cy="20" r="20" fill="#d7e5ff" /><circle cx="20" cy="14.5" r="7.4" fill="#3983e8" /><path d="M6 35c.9-8.4 6.1-12.3 14-12.3S33.1 26.6 34 35a20 20 0 0 1-28 0z" fill="#3983e8" /></svg></button>{userMenu && <div className="sf-user-menu" role="menu" aria-labelledby="sf-user-menu-trigger"><div className="sf-user-identity"><strong title={data.user.name}>{data.user.name}</strong><small title={data.user.email}>{data.user.email}</small></div><div className="sf-user-menu-links"><button role="menuitem" onClick={() => navigate("profile")}><UserRound size={17} />My Profile</button><button role="menuitem" onClick={() => navigate("wallet")}><CreditCard size={17} />Deposit</button><button role="menuitem" onClick={() => navigate("gmail-otp")}><ShoppingBag size={17} />My Orders</button></div><button className="sf-logout" role="menuitem" disabled={!onLogout} onClick={logout}><LogOut size={17} />Logout</button></div>}</div> : <a className="sf-button sf-header-login" href="/login" target="_top"><LogIn size={18} /><span>Login/Register</span></a>}
       </div>
     </header>
-    {mobileMenu && <div className="sf-mobile-overlay" onClick={() => setMobileMenu(false)}><nav className="sf-mobile-menu" onClick={event => event.stopPropagation()} aria-label="Store navigation"><button className="sf-mobile-close" onClick={() => setMobileMenu(false)} aria-label="Close navigation"><X size={24} /></button><StoreLogo name={name} compact /><button onClick={() => navigate("store")}>Price of Service</button>{data.user ? <>{customerNav.map(([view,label]) => <button className={activeView === view ? "sf-active" : ""} key={view} onClick={() => navigate(view)}>{label}</button>)}<button onClick={() => navigate("profile")}>My Profile</button><button disabled={!onLogout} onClick={logout}>Logout</button></> : <><a className="sf-mobile-auth-link" href="/login" target="_top">ចូលគណនី</a><a className="sf-button sf-mobile-create" href="/register" target="_top">បង្កើតគណនីអតិថិជន</a></>}</nav></div>}
+    {mobileMenu && <div className="sf-mobile-overlay" onClick={() => setMobileMenu(false)}><nav className="sf-mobile-menu" onClick={event => event.stopPropagation()} aria-label="Store navigation"><button className="sf-mobile-close" onClick={() => setMobileMenu(false)} aria-label="Close navigation"><X size={24} /></button><StoreLogo name={name} compact /><button onClick={() => navigate("store")}>Price of Service</button>{data.user ? <>{customerNav.map(([view,label]) => <button className={activeView === view ? "sf-active" : ""} key={view} onClick={() => navigate(view)}>{label}</button>)}<button onClick={() => navigate("profile")}>My Profile</button><button disabled={!onLogout} onClick={logout}>Logout</button></> : <a className="sf-button sf-mobile-login" href="/login" target="_top"><LogIn size={18} />Login/Register</a>}</nav></div>}
 
     <main className={`sf-container sf-main ${hasInterior ? "sf-interior" : ""}`}>
       {hasInterior ? children : detail ? <ReferenceToolDetail key={detail.id} product={referenceProduct(detail)} onBuy={onBuy} onBack={() => navigate("store")} /> : <>

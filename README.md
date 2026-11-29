@@ -1,8 +1,8 @@
-# SOAHOEM Store — version 4 customer access handover
+# SOAHOEM Store — version 5 storefront states handover
 
 ## សេចក្ដីណែនាំ
 
-កំណែទី៤ នេះបង្កើតរូបរាងហាងតាមទំព័រសាធារណៈ និងទំព័រគណនីអតិថិជនរបស់ **soahoem.com** ដែលបានចូលពិនិត្យដោយមានសិទ្ធិ។ ទំព័រដែលបានពិនិត្យរួមមាន Home, Deposit, Gmail OTP, Order History ទាំងបីផ្ទាំង, My Profile និង API។ មិនបានចូលមើល Admin ឬទទួលបាន source code របស់គេហទំព័រដើមទេ ដូច្នេះផ្នែក Admin និងប្រព័ន្ធខាងក្រោយនៅក្នុងគម្រោងនេះជាការអនុវត្តដែលបង្កើតថ្មី។
+កំណែទី៥ នេះបង្កើតរូបរាងហាងតាមទំព័រសាធារណៈ និងទំព័រគណនីអតិថិជនរបស់ **soahoem.com** ដែលបានចូលពិនិត្យដោយមានសិទ្ធិ។ ទំព័រដែលបានពិនិត្យរួមមាន Home, Deposit, Gmail OTP, Order History ទាំងបីផ្ទាំង, My Profile និង API។ មិនបានចូលមើល Admin ឬទទួលបាន source code របស់គេហទំព័រដើមទេ ដូច្នេះផ្នែក Admin និងប្រព័ន្ធខាងក្រោយនៅក្នុងគម្រោងនេះជាការអនុវត្តដែលបង្កើតថ្មី។
 
 ប្រព័ន្ធនេះសម្រាប់សាកល្បង៖ គណនីទទួលបានសមតុល្យគំរូ **$25** ហើយទំនិញដែលប្រគល់ជូនមានតែទិន្នន័យ **DEMO-NOT-REAL**។ ការទិញ ការបញ្ចូលសមតុល្យ និងការអនុម័តទាំងអស់មិនមែនជាប្រតិបត្តិការប្រាក់ពិតទេ។ ការភ្ជាប់ ABA/KHQR និងការផ្គូផ្គងផ្នែក Admin ឬដំណាក់កាលដែលមិនទាន់បានឃើញ ត្រូវការការកំណត់បន្ថែម និងឯកសារ ឬរូបភាពយោងពីម្ចាស់គម្រោង។
 
@@ -15,7 +15,7 @@ The presentation follows those observed layouts, while the backend is this proje
 | Area | Included |
 | --- | --- |
 | Storefront | Account/tool catalog, monthly/lifetime selection, quantity and total calculation, dismissible announcements, reference tutorial/footer links, responsive layout, and light/dark theme selection. No storefront search/filter toolbar. |
-| Customer entry | Dedicated `/register` and `/login` pages with Khmer instructions, a primary Sites/ChatGPT account action, and an isolated customer-only demo. The public header has separate account-creation and sign-in links. No sample password form or local password storage. |
+| Customer entry | Dedicated `/register` and `/login` pages with Khmer instructions, a primary Sites/ChatGPT account action, and an isolated customer-only demo. The guest header uses one reference-style Login/Register link. Customer navigation appears only while a user is signed in or exploring the customer demo. No sample password form or local password storage. |
 | Customer | Catalog home with top navigation; reference-style Deposit, three-tab Order History and Profile screens; demo purchases, order detail/TXT delivery, deposit requests/history and display-name editing. Support remains available through the app. |
 | Mail and API presentation | Gmail OTP service/history UI and API documentation layout. The mail service and external API-key authentication are not connected; the displayed API key is an explicit demo placeholder. |
 | Administrator | Custom dashboard, product creation/editing/archiving, demo inventory import, order/customer views, top-up approval or rejection, support replies, and store/settings editing. This is not a reproduction of the unseen source Admin interface. |
@@ -40,9 +40,19 @@ The inspected desktop customer content spans approximately **1,092px**. Order Hi
 The version 3 tool-detail reference specification is a **two-thirds image/description column and one-third purchase column**, with vertically arranged Monthly and Lifetime plans. No plan is selected initially. Monthly duration choices are **1, 2, 3, 6 and 12 months**. The public routes remain `/product/details/1` and `/product/details/2`. Prices, totals and delivery in this implementation still use demo inventory and credit.
 
 
+## Version 5 guest and customer storefront states
+
+The supplied reference screenshot shows the **anonymous** homepage: the catalog and notices are visible, and the header contains the brand, display/theme control and a single purple **Login/Register** link. Version 5 restores that combined entry at `/login`; the separate `/register` page remains available from the account card.
+
+After successful sign-in, or in the clearly labeled customer demo, the same catalog remains the homepage. Its header replaces Login/Register with **Deposit**, **Gmail OTP**, **Order History**, **API**, the current user's balance and account menu. A registered person who is signed out sees the guest state again. No account or balance is hard-coded merely to make the screenshot appear signed in.
+
+At the supplied wide desktop size, content and navbar use a **1392px** maximum width, three approximately **453px** product columns and **16px** grid gaps. The header remains 64px high for guests; the main content begins at 112px. The two announcements retain the screenshot's 164px and 176px minimum heights only at the wide breakpoint. The smaller single-row guest header remains usable on mobile.
+
+This is a presentation revision. It retains public storefront access, native ChatGPT identity, fixed-owner authorization and the customer-only in-memory demo introduced in version 4.
+
 ## Customer registration, sign-in and access
 
-Version 4 makes the customer entry explicit. `/register` is the customer account-creation link and `/login` is the returning-customer link. Both use the existing **Sites “Continue with ChatGPT”** identity flow through a normal top-level anchor, returning to `/home`. The first successful authenticated visit creates the store account in D1, and later visits reopen the same account. No separate email/password system is implemented; the former sample credential forms have been replaced to avoid implying that they created saved accounts.
+Version 4 introduced the explicit customer entry; version 5 keeps those account pages and restores the screenshot-matched guest homepage. `/register` is the customer account-creation link and `/login` is the returning-customer link. Both use the existing **Sites “Continue with ChatGPT”** identity flow through a normal top-level anchor, returning to `/home`. The first successful authenticated visit creates the store account in D1, and later visits reopen the same account. No separate email/password system is implemented; the former sample credential forms have been replaced to avoid implying that they created saved accounts.
 
 The homepage and account-entry pages are intended to be public for customer testing. Account records and administrative operations remain authenticated and authorized on the server. Public access does not grant access to customer orders, balances or the Admin panel.
 
@@ -52,7 +62,7 @@ Before enabling public access, the deployed database was inspected. It already c
 
 ### Saved customer account
 
-Select **បង្កើតគណនី** or **ចូលគណនី**, then continue through ChatGPT. This Site uses the platform-provided stable visitor identity for stored records. It never collects a Gmail or ChatGPT password. New authenticated customers receive **2,500 demo cents ($25)** once. Purchases, profiles and permitted requests are stored in D1, but the balance and inventory remain demonstrations rather than real money or account credentials.
+Select **Login/Register** on the homepage, then use the sign-in or registration page and continue through ChatGPT. This Site uses the platform-provided stable visitor identity for stored records. It never collects a Gmail or ChatGPT password. New authenticated customers receive **2,500 demo cents ($25)** once. Purchases, profiles and permitted requests are stored in D1, but the balance and inventory remain demonstrations rather than real money or account credentials.
 
 ### Customer-only browser demonstration
 
@@ -137,6 +147,10 @@ node --import ./scripts/sites-env.mjs ./node_modules/wrangler/bin/wrangler.js d1
 Apply later pending migration files in order, substituting their paths. Do not replay a migration already applied. The `--local` command affects only the local preview database. Hosted migrations are applied through the Sites publication workflow. Do not commit local runtime state, generated credentials or environment secrets.
 
 ## Verification and limits
+
+**Version 5 browser verification passed:** the anonymous catalog has one `Login/Register` link and no customer navigation or balance. Following that link opens `/login`; entering the customer demo replaces the link with Deposit, Gmail OTP, Order History, API, the $25 demo balance and the account menu. Logout restores the guest header. All seven account catalog cards remain available in both states.
+
+At the supplied screenshot's 1918px browser width, the catalog and header measure 1392px wide, the header starts 16px below the content viewport, and the first notice starts at 112px. At a 390px mobile frame width, the complete Login/Register label stays in a single 64px header, with no horizontal document overflow. Selecting System displays the monitor icon and persists across navigation. This verifies the guest/customer presentation with the local customer demo; it does not claim a new hosted third-party authentication test or pixel-identical text wrapping.
 
 **Version 4 local verification passed:** registration/login links and the primary top-level ChatGPT destination were inspected. The new demo opens as Demo Customer with $25, exposes no Admin button, completes a $0.25 sample purchase with a $24.75 remaining balance, and exits back to the public entry. A manually entered Admin route denies the customer and exposes no product editor. The registration page and anonymous header fit a 390px frame without horizontal document overflow.
 
