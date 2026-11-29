@@ -108,10 +108,11 @@ export const customerAuthLimits = sqliteTable("customer_auth_limits", {
   expiresAt: integer("expires_at").notNull(),
 }, t => [index("customer_auth_limits_expiry_idx").on(t.expiresAt), check("customer_auth_attempts_positive", sql`${t.attempts} > 0`)]);
 
-// Native owner credentials are deliberately separate from customer credentials.
+// Native administrator credentials are deliberately separate from customer credentials.
 // No email match can change customer roles or attach credentials to the owner.
 export const adminCredentials = sqliteTable("admin_credentials", {
   userId: text("user_id").primaryKey().references(() => users.id, { onDelete: "cascade" }),
+  grantedBy: text("granted_by").references(() => users.id),
   emailNormalized: text("email_normalized").notNull(),
   passwordHash: text("password_hash").notNull(),
   version: integer("version").notNull().default(1),

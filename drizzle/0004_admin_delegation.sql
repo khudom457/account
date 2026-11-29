@@ -1,0 +1,1 @@
+ALTER TABLE `admin_credentials` ADD `granted_by` text REFERENCES store_users(id);

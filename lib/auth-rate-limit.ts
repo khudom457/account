@@ -1,7 +1,7 @@
 import { env } from "cloudflare:workers";
 import { CustomerAuthError, digest } from "./customer-auth-core";
 
-type LimitOptions = { scope?: "customer" | "admin" | "admin-setup"; passwordChange?: boolean };
+type LimitOptions = { scope?: "customer" | "admin" | "admin-setup" | "admin-add"; passwordChange?: boolean };
 
 // All password entry points share the IP budget; identifiers remain isolated by realm.
 export async function consumeAuthLimits(request: Request, identifier: string, options: LimitOptions = {}): Promise<void> {

@@ -2,26 +2,41 @@ import { env } from "cloudflare:workers";
 import { headers as requestHeaders } from "next/headers";
 import { timingSafeEqual } from "node:crypto";
 import { Buffer } from "node:buffer";
+import { getChatGPTUser } from "@/app/chatgpt-auth";
 import type { StoreUser } from "./store-types";
 import { consumeAuthLimits } from "./auth-rate-limit";
-import { CustomerAuthError, DUMMY_PASSWORD_HASH, SESSION_SECONDS, digest, hashPassword, newSessionToken, normalizeEmail, readAuthInput, readSessionToken, sessionCookie, validatePassword, verifyPassword } from "./customer-auth-core";
+import { CustomerAuthError, DUMMY_PASSWORD_HASH, SESSION_SECONDS, digest, hashPassword, hasSessionCookie, newSessionToken, normalizeEmail, readAuthInput, readSessionToken, sessionCookie, validatePassword, verifyPassword } from "./customer-auth-core";
 
 type Row = Record<string, unknown>;
 type AdminSession = { user: StoreUser; tokenHash: string; version: number; passwordHash: string };
 const authHeaders = { "Cache-Control": "no-store, private", "X-Content-Type-Options": "nosniff", "Referrer-Policy": "no-referrer" };
-const ownerPredicate = "u.role='admin' AND u.id=(SELECT value FROM store_settings WHERE key='owner_user_id')";
+const ownerIdQuery = "SELECT value FROM store_settings WHERE key='owner_user_id'";
+const ownerPredicate = `u.role='admin' AND u.id=(${ownerIdQuery})`;
+// Existing owner credentials have no grant. A delegated credential is valid
+// only while the administrator who granted it is the active store owner.
+const adminPredicate = `u.role='admin' AND COALESCE(c.granted_by,u.id)=(${ownerIdQuery})
+  AND (c.granted_by IS NULL OR (c.granted_by<>u.id AND EXISTS(
+    SELECT 1 FROM store_users grantor WHERE grantor.id=c.granted_by AND grantor.role='admin'
+  )))`;
 function database(): D1Database { if (!env.DB) throw new CustomerAuthError("Account storage is unavailable. Please try again.", 503); return env.DB; }
 function loginError() { return new CustomerAuthError("Email or password is incorrect.", 401); }
 function setupError() { return new CustomerAuthError("The administrator setup link is invalid, expired, or already used.", 403); }
+function ownerRequired() { return new CustomerAuthError("Only the store owner can perform this action.", 403); }
+function accountChanged() { return new CustomerAuthError("Your account changed. Please sign in again.", 409); }
+function emailInUse() { return new CustomerAuthError("That email is already used by an administrator.", 409); }
+
+async function adminEmailExists(db: D1Database, email: string, exceptUserId = ""): Promise<boolean> {
+  return !!await db.prepare("SELECT 1 FROM admin_credentials WHERE email_normalized=? AND user_id<>?").bind(email, exceptUserId).first();
+}
 
 async function sessionFromHeaders(headers: Headers, url?: URL): Promise<AdminSession | null> {
   const token = readSessionToken(headers, url);
   if (!token) return null;
   const tokenHash = await digest(token);
-  const row = await database().prepare(`SELECT u.*,c.email_normalized,c.password_hash,c.version FROM admin_sessions s JOIN admin_credentials c ON c.user_id=s.user_id AND c.version=s.credential_version JOIN store_users u ON u.id=s.user_id WHERE s.token_hash=? AND s.expires_at>? AND ${ownerPredicate}`).bind(tokenHash, Date.now()).first<Row>();
+  const row = await database().prepare(`SELECT u.*,c.email_normalized,c.password_hash,c.version,c.granted_by FROM admin_sessions s JOIN admin_credentials c ON c.user_id=s.user_id AND c.version=s.credential_version JOIN store_users u ON u.id=s.user_id WHERE s.token_hash=? AND s.expires_at>? AND ${adminPredicate}`).bind(tokenHash, Date.now()).first<Row>();
   if (!row) return null;
   return {
-    user: { id: String(row.id), name: String(row.name), email: String(row.email_normalized), role: "admin", authProvider: "password", balanceCents: Number(row.balance_cents), createdAt: String(row.created_at) },
+    user: { id: String(row.id), name: String(row.name), email: String(row.email_normalized), role: "admin", authProvider: "password", isStoreOwner: row.granted_by === null, balanceCents: Number(row.balance_cents), createdAt: String(row.created_at) },
     tokenHash, version: Number(row.version), passwordHash: String(row.password_hash),
   };
 }
@@ -30,9 +45,9 @@ export async function getAdminAuthUser(): Promise<StoreUser | null> {
   return (await sessionFromHeaders(await requestHeaders()))?.user ?? null;
 }
 
-function success(request: Request, token: string): Response {
+function success(request: Request, token?: string): Response {
   const headers = new Headers(authHeaders);
-  headers.append("Set-Cookie", sessionCookie(new URL(request.url), token));
+  if (token) headers.append("Set-Cookie", sessionCookie(new URL(request.url), token));
   return Response.json({ ok: true }, { headers });
 }
 async function previousSessionHash(request: Request): Promise<string | null> {
@@ -97,7 +112,7 @@ async function login(request: Request, input: Row): Promise<Response> {
   try { email = normalizeEmail(input.email); password = validatePassword(input.password, 1); } catch { throw loginError(); }
   await consumeAuthLimits(request, email, { scope: "admin" });
   const db = database();
-  const credential = await db.prepare(`SELECT c.user_id,c.password_hash,c.version FROM admin_credentials c JOIN store_users u ON u.id=c.user_id WHERE c.email_normalized=? AND ${ownerPredicate}`).bind(email).first<Row>();
+  const credential = await db.prepare(`SELECT c.user_id,c.password_hash,c.version FROM admin_credentials c JOIN store_users u ON u.id=c.user_id WHERE c.email_normalized=? AND ${adminPredicate}`).bind(email).first<Row>();
   const valid = await verifyPassword(password, String(credential?.password_hash ?? DUMMY_PASSWORD_HASH));
   if (!credential || !valid) throw loginError();
   const token = newSessionToken();
@@ -105,7 +120,7 @@ async function login(request: Request, input: Row): Promise<Response> {
   const previousHash = await previousSessionHash(request);
   const at = Date.now();
   const result = await db.batch([
-    db.prepare(`INSERT INTO admin_sessions(token_hash,user_id,credential_version,created_at,expires_at) SELECT ?,c.user_id,c.version,?,? FROM admin_credentials c JOIN store_users u ON u.id=c.user_id WHERE c.user_id=? AND c.version=? AND c.password_hash=? AND ${ownerPredicate}`).bind(tokenHash, at, at + SESSION_SECONDS * 1000, String(credential.user_id), Number(credential.version), String(credential.password_hash)),
+    db.prepare(`INSERT INTO admin_sessions(token_hash,user_id,credential_version,created_at,expires_at) SELECT ?,c.user_id,c.version,?,? FROM admin_credentials c JOIN store_users u ON u.id=c.user_id WHERE c.user_id=? AND c.version=? AND c.password_hash=? AND ${adminPredicate}`).bind(tokenHash, at, at + SESSION_SECONDS * 1000, String(credential.user_id), Number(credential.version), String(credential.password_hash)),
     cleanup(db, at),
     ...revokePrevious(db, previousHash, tokenHash),
   ]);
@@ -113,9 +128,48 @@ async function login(request: Request, input: Row): Promise<Response> {
   return success(request, token);
 }
 
-async function changePassword(request: Request, input: Row): Promise<Response> {
+async function activateOwner(request: Request, input: Row): Promise<Response> {
+  if (hasSessionCookie(request.headers, new URL(request.url))) throw ownerRequired();
+  const identity = await getChatGPTUser();
+  if (!identity) throw ownerRequired();
+  const db = database();
+  const owner = await db.prepare(`SELECT u.id FROM store_users u WHERE u.id=? AND ${ownerPredicate}`).bind(identity.userId).first();
+  if (!owner) throw ownerRequired();
+  const email = normalizeEmail(input.email);
+  const password = validatePassword(input.password);
+  await consumeAuthLimits(request, identity.userId, { scope: "admin", passwordChange: true });
+  if (await db.prepare("SELECT 1 FROM admin_credentials WHERE user_id=?").bind(identity.userId).first()) throw accountChanged();
+  const passwordHash = await hashPassword(password);
+  const token = newSessionToken();
+  const tokenHash = await digest(token);
+  const at = Date.now();
+  const date = new Date(at).toISOString();
+  let result: D1Result[];
+  try {
+    result = await db.batch([
+      db.prepare(`INSERT INTO admin_credentials(user_id,email_normalized,password_hash,version,created_at,updated_at)
+        SELECT u.id,?,?,1,?,? FROM store_users u WHERE u.id=? AND ${ownerPredicate}
+        AND NOT EXISTS(SELECT 1 FROM admin_credentials c WHERE c.user_id=u.id)`).bind(email, passwordHash, at, at, identity.userId),
+      db.prepare(`INSERT INTO admin_sessions(token_hash,user_id,credential_version,created_at,expires_at)
+        SELECT ?,user_id,version,?,? FROM admin_credentials WHERE user_id=? AND version=1 AND password_hash=?`).bind(tokenHash, at, at + SESSION_SECONDS * 1000, identity.userId, passwordHash),
+      db.prepare(`INSERT INTO store_admin_audit(id,actor_id,action,target_id,summary,details_json,created_at)
+        SELECT ?,user_id,'admin.auth.setup',user_id,'Administrator email sign-in enabled.','{}',?
+        FROM admin_credentials WHERE user_id=? AND version=1 AND password_hash=?`).bind(`audit_${crypto.randomUUID().replaceAll("-", "")}`, date, identity.userId, passwordHash),
+      cleanup(db, at),
+    ]);
+  } catch (error) {
+    if (await adminEmailExists(db, email, identity.userId)) throw emailInUse();
+    throw error;
+  }
+  if (!result[0].meta.changes) throw accountChanged();
+  return success(request, token);
+}
+
+async function changeCredentials(request: Request, input: Row, changeEmail: boolean): Promise<Response> {
   const session = await sessionFromHeaders(request.headers, new URL(request.url));
   if (!session) throw new CustomerAuthError("Sign in as administrator with your email and password before changing the password.", 401);
+  if (changeEmail && !session.user.isStoreOwner) throw ownerRequired();
+  const email = changeEmail ? normalizeEmail(input.newEmail) : session.user.email;
   const currentPassword = validatePassword(input.currentPassword, 1);
   const newPassword = validatePassword(input.newPassword);
   await consumeAuthLimits(request, session.user.id, { scope: "admin", passwordChange: true });
@@ -125,15 +179,65 @@ async function changePassword(request: Request, input: Row): Promise<Response> {
   const tokenHash = await digest(token);
   const at = Date.now();
   const db = database();
-  const result = await db.batch([
-    db.prepare(`UPDATE admin_credentials SET password_hash=?,version=version+1,updated_at=? WHERE user_id=? AND version=? AND password_hash=? AND EXISTS(SELECT 1 FROM store_users u WHERE u.id=admin_credentials.user_id AND ${ownerPredicate}) AND EXISTS(SELECT 1 FROM admin_sessions WHERE token_hash=? AND user_id=admin_credentials.user_id AND credential_version=admin_credentials.version AND expires_at>?)`).bind(passwordHash, at, session.user.id, session.version, session.passwordHash, session.tokenHash, at),
-    db.prepare("DELETE FROM admin_sessions WHERE user_id=? AND EXISTS(SELECT 1 FROM admin_credentials WHERE user_id=? AND version=? AND password_hash=?)").bind(session.user.id, session.user.id, session.version + 1, passwordHash),
-    db.prepare("INSERT INTO admin_sessions(token_hash,user_id,credential_version,created_at,expires_at) SELECT ?,user_id,version,?,? FROM admin_credentials WHERE user_id=? AND version=? AND password_hash=?").bind(tokenHash, at, at + SESSION_SECONDS * 1000, session.user.id, session.version + 1, passwordHash),
-    db.prepare("INSERT INTO store_admin_audit(id,actor_id,action,target_id,summary,details_json,created_at) SELECT ?,user_id,'admin.auth.password.change',user_id,'Administrator password changed and other sessions signed out.','{}',? FROM admin_credentials WHERE user_id=? AND version=? AND password_hash=?").bind(`audit_${crypto.randomUUID().replaceAll("-", "")}`, new Date(at).toISOString(), session.user.id, session.version + 1, passwordHash),
-    cleanup(db, at),
-  ]);
-  if (!result[0].meta.changes) throw new CustomerAuthError("Your account changed. Please sign in again.", 409);
+  const emailChanged = email !== session.user.email;
+  const action = emailChanged ? "admin.auth.credentials.change" : "admin.auth.password.change";
+  const summary = emailChanged ? "Administrator email and password changed and other sessions signed out." : "Administrator password changed and other sessions signed out.";
+  let result: D1Result[];
+  try {
+    result = await db.batch([
+      db.prepare(`UPDATE admin_credentials AS c SET email_normalized=?,password_hash=?,version=version+1,updated_at=?
+        WHERE user_id=? AND version=? AND password_hash=?
+        AND EXISTS(SELECT 1 FROM store_users u WHERE u.id=c.user_id AND ${adminPredicate})
+        AND EXISTS(SELECT 1 FROM admin_sessions WHERE token_hash=? AND user_id=c.user_id AND credential_version=c.version AND expires_at>?)`).bind(email, passwordHash, at, session.user.id, session.version, session.passwordHash, session.tokenHash, at),
+      db.prepare("DELETE FROM admin_sessions WHERE user_id=? AND EXISTS(SELECT 1 FROM admin_credentials WHERE user_id=? AND version=? AND password_hash=?)").bind(session.user.id, session.user.id, session.version + 1, passwordHash),
+      db.prepare("INSERT INTO admin_sessions(token_hash,user_id,credential_version,created_at,expires_at) SELECT ?,user_id,version,?,? FROM admin_credentials WHERE user_id=? AND version=? AND password_hash=?").bind(tokenHash, at, at + SESSION_SECONDS * 1000, session.user.id, session.version + 1, passwordHash),
+      db.prepare("INSERT INTO store_admin_audit(id,actor_id,action,target_id,summary,details_json,created_at) SELECT ?,user_id,?,user_id,?,'{}',? FROM admin_credentials WHERE user_id=? AND version=? AND password_hash=?").bind(`audit_${crypto.randomUUID().replaceAll("-", "")}`, action, summary, new Date(at).toISOString(), session.user.id, session.version + 1, passwordHash),
+      cleanup(db, at),
+    ]);
+  } catch (error) {
+    if (emailChanged && await adminEmailExists(db, email, session.user.id)) throw emailInUse();
+    throw error;
+  }
+  if (!result[0].meta.changes) throw accountChanged();
   return success(request, token);
+}
+
+async function addAdmin(request: Request, input: Row): Promise<Response> {
+  const session = await sessionFromHeaders(request.headers, new URL(request.url));
+  if (!session?.user.isStoreOwner) throw ownerRequired();
+  const email = normalizeEmail(input.email);
+  const currentPassword = validatePassword(input.currentPassword, 1);
+  const password = validatePassword(input.password);
+  await consumeAuthLimits(request, session.user.id, { scope: "admin-add", passwordChange: true });
+  if (!await verifyPassword(currentPassword, session.passwordHash)) throw new CustomerAuthError("The current password is incorrect.", 401);
+  const passwordHash = await hashPassword(password);
+  const id = `admin_${crypto.randomUUID().replaceAll("-", "")}`;
+  const at = Date.now();
+  const date = new Date(at).toISOString();
+  const db = database();
+  let result: D1Result[];
+  // The owner session is rechecked in the write, so an expired or rotated
+  // session cannot create an administrator after the password was verified.
+  try {
+    result = await db.batch([
+      db.prepare(`INSERT INTO store_users(id,name,email,role,balance_cents,created_at)
+        SELECT ?,?,?,'admin',0,? FROM store_users u
+        JOIN admin_credentials c ON c.user_id=u.id
+        JOIN admin_sessions s ON s.user_id=u.id AND s.credential_version=c.version
+        WHERE u.id=? AND ${ownerPredicate} AND c.granted_by IS NULL AND c.version=?
+        AND s.token_hash=? AND s.expires_at>?`).bind(id, email.split("@")[0].slice(0,100), email, date, session.user.id, session.version, session.tokenHash, at),
+      db.prepare(`INSERT INTO admin_credentials(user_id,granted_by,email_normalized,password_hash,version,created_at,updated_at)
+        SELECT id,?,?,?,1,?,? FROM store_users WHERE id=?`).bind(session.user.id, email, passwordHash, at, at, id),
+      db.prepare(`INSERT INTO store_admin_audit(id,actor_id,action,target_id,summary,details_json,created_at)
+        SELECT ?,granted_by,'admin.auth.add',user_id,'Administrator account added.','{}',?
+        FROM admin_credentials WHERE user_id=?`).bind(`audit_${crypto.randomUUID().replaceAll("-", "")}`, date, id),
+    ]);
+  } catch (error) {
+    if (await adminEmailExists(db, email)) throw emailInUse();
+    throw error;
+  }
+  if (!result[0].meta.changes) throw accountChanged();
+  return success(request);
 }
 
 export async function handleAdminAuth(request: Request): Promise<Response> {
@@ -141,7 +245,10 @@ export async function handleAdminAuth(request: Request): Promise<Response> {
   switch (input.action) {
     case "setup": return setup(request, input);
     case "login": return login(request, input);
-    case "password.change": return changePassword(request, input);
+    case "owner.activate": return activateOwner(request, input);
+    case "credentials.change": return changeCredentials(request, input, true);
+    case "password.change": return changeCredentials(request, input, false);
+    case "admin.add": return addAdmin(request, input);
     default: throw new CustomerAuthError("Choose a valid account action.");
   }
 }

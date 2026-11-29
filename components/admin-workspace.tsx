@@ -10,7 +10,7 @@ import { AdminPasswordPanel } from "./admin-access";
 import "@/app/admin-workspace.css";
 
 export type AdminMutation = (input: Record<string, unknown>, message?: string) => Promise<any>;
-type Props = { data: Bootstrap; view: string; navigate: (view: string) => void; mutate: AdminMutation; busy: boolean; onOrder: (order: Order) => void; onLogout: () => Promise<void> };
+type Props = { data: Bootstrap; view: string; navigate: (view: string) => void; mutate: AdminMutation; busy: boolean; onOrder: (order: Order) => void; onLogout: () => Promise<void>; onAccountChanged: () => void };
 type T = (km: string, en: string) => string;
 const NAV = [
   ["admin", "ទិដ្ឋភាពទូទៅ", "Overview", LayoutDashboard],
@@ -30,7 +30,7 @@ const clone = <T,>(value: T): T => JSON.parse(JSON.stringify(value));
 const defaultProduct = (): Partial<Product> => ({ name: "", kind: "account", region: "KH", priceCents: 25, lifetimePriceCents: null, description: [], details: "", active: true, sortOrder: 100, image: null, translations: {}, tutorialUrl: "" });
 
 export default function AdminWorkspace(props: Props) {
-  const { data, view, navigate, mutate, busy, onOrder, onLogout } = props;
+  const { data, view, navigate, mutate, busy, onOrder, onLogout, onAccountChanged } = props;
   const { t, language } = useLocale();
   const [menu, setMenu] = useState(false);
   const [editorDirty, setEditorDirty] = useState(false);
@@ -40,14 +40,14 @@ export default function AdminWorkspace(props: Props) {
   const go = (next: string) => { if (editorDirty && next !== view) { setDeparture(next); return; } depart(next); };
   const content = resolveStoreContent(data.settings.content);
   const admin = data.admin;
-  if (data.user?.role !== "admin" || !admin) return <section className="ad-panel ad-empty"><ShieldCheck size={32} /><h1>{t("សម្រាប់ម្ចាស់ហាង", "Store owner access")}</h1><p>{t("សូមចូលគណនីម្ចាស់ហាងដើម្បីគ្រប់គ្រង។", "Sign in with the store owner's account to manage this store.")}</p></section>;
+  if (data.user?.role !== "admin" || !admin) return <section className="ad-panel ad-empty"><ShieldCheck size={32} /><h1>{t("តម្រូវឱ្យមានសិទ្ធិគ្រប់គ្រង", "Admin access required")}</h1><p>{t("សូមចូលដោយគណនីអ្នកគ្រប់គ្រងហាង។", "Sign in with a store administrator account.")}</p></section>;
   return <div className="ad-workspace">
     {menu && <button type="button" className="ad-backdrop" aria-label={t("បិទម៉ឺនុយ", "Close navigation")} onClick={() => setMenu(false)} />}
     <aside className={`ad-sidebar ${menu ? "ad-open" : ""}`}>
       <button type="button" className="ad-brand" onClick={() => go("store")}><img src={content.branding.logoUrl || "/assets/soahoem-logo.png"} alt="" onError={event => { event.currentTarget.onerror = null; event.currentTarget.src = "/assets/soahoem-logo.png"; }} /><span>{data.settings.storeName}<small>{t("ផ្ទាំងគ្រប់គ្រងហាង", "STORE ADMINISTRATION")}</small></span></button>
       <p className="ad-nav-caption">{t("គ្រប់គ្រងហាង", "WORKSPACE")}</p>
       <nav aria-label={t("ម៉ឺនុយអ្នកគ្រប់គ្រង", "Admin navigation")}>{NAV.map(([id, km, en, Icon]) => <button type="button" key={id} className={`ad-nav-link ${view === id ? "ad-active" : ""}`} aria-current={view === id ? "page" : undefined} onClick={() => go(id)}><Icon size={19} /><span>{t(km, en)}</span>{id === "admin-topups" && admin.topups.some(item => item.status === "pending") && <b>{admin.topups.filter(item => item.status === "pending").length}</b>}</button>)}</nav>
-      <div className="ad-sidebar-footer"><a href="/" target="_blank" rel="noopener noreferrer"><ExternalLink size={18} />{t("បើកទំព័រហាង", "Open storefront")}</a><button type="button" onClick={() => go("logout")}><LogOut size={18} />{t("ចាកចេញ", "Sign out")}</button><div className="ad-owner"><span>{data.user.name.slice(0, 1).toUpperCase()}</span><div><strong>{data.user.name}</strong><small>{t("ម្ចាស់ហាង", "Store owner")}</small></div><ShieldCheck size={18} /></div></div>
+      <div className="ad-sidebar-footer"><a href="/" target="_blank" rel="noopener noreferrer"><ExternalLink size={18} />{t("បើកទំព័រហាង", "Open storefront")}</a><button type="button" onClick={() => go("logout")}><LogOut size={18} />{t("ចាកចេញ", "Sign out")}</button><div className="ad-owner"><span>{data.user.name.slice(0, 1).toUpperCase()}</span><div><strong>{data.user.name}</strong><small>{data.user.isStoreOwner ? t("ម្ចាស់ហាង", "Store owner") : t("អ្នកគ្រប់គ្រង", "Administrator")}</small></div><ShieldCheck size={18} /></div></div>
     </aside>
     <div className="ad-body">
       <header className="ad-topbar"><div><button type="button" className="ad-icon ad-menu-toggle" aria-label={t("បើកម៉ឺនុយ", "Open navigation")} onClick={() => setMenu(true)}><Menu size={22} /></button><span>{t("គ្រប់គ្រងហាង", "Administration")}</span><ChevronDown size={14} className="ad-breadcrumb" /><strong>{t(current[1], current[2])}</strong></div><div><span className="ad-demo-badge">{t("ហាងសាកល្បង", "Demo store")}</span><LanguageSwitcher /></div></header>
@@ -62,7 +62,7 @@ export default function AdminWorkspace(props: Props) {
         {view === "admin-support" && <Support tickets={admin.tickets} mutate={mutate} busy={busy} />}
         {view === "admin-settings" && <AdminSettingsEditor settings={data.settings} mutate={mutate} busy={busy} onDirtyChange={setEditorDirty} />}
         {view === "admin-audit" && <Audit entries={admin.audit || []} />}
-        {view === "admin-security" && <AdminPasswordPanel user={data.user} />}
+        {view === "admin-security" && <AdminPasswordPanel user={data.user} onAccountChanged={onAccountChanged} />}
       </main>
       <footer className="ad-footer"><span>© {new Date().getFullYear()} {data.settings.storeName}</span><span>{t("សមតុល្យ និងការបញ្ជាទិញសាកល្បង · USD", "Demo balances and orders · USD")}</span></footer>
     </div>

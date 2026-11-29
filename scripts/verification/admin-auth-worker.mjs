@@ -266,4 +266,75 @@ for (const test of [
     await isolated.runtime.dispose();
   }
 }
+
+const delegation = await fixture();
+try {
+  const { db, client } = delegation;
+  const owner = client();
+  const delegateEmail = 'delegated-admin@example.test';
+  const delegatePassword = randomBytes(12).toString('hex');
+  const enrollment = { action: 'owner.activate', email: adminEmail, password };
+  await admin(client(), enrollment, 403);
+  await admin(client(), enrollment, 403, { ...platformHeaders, 'oai-authenticated-user-id': 'other-user' });
+  await admin(client('__Host-soahoem_session=invalid'), enrollment, 403, platformHeaders);
+  const platformOwner = await bootstrap(owner, platformHeaders);
+  assert.equal(platformOwner.user.isStoreOwner, true);
+  assert.equal(platformOwner.user.hasAdminCredentials, false);
+  await admin(owner, enrollment, 200, platformHeaders);
+  assert.equal((await bootstrap(owner)).user.isStoreOwner, true);
+  await admin(client(), enrollment, 409, platformHeaders);
+  await admin(client(), { action: 'setup', token: setupToken, email: adminEmail, password }, 403);
+  pass('Only the bound platform owner can activate store sign-in from settings, and neither enrollment path can overwrite it');
+
+  const add = { action: 'admin.add', email: delegateEmail, password: delegatePassword, currentPassword: password };
+  await admin(client(), add, 403, platformHeaders);
+  await admin(owner, { ...add, currentPassword: 'wrong' }, 401);
+  await admin(owner, add, 403, { origin: 'https://unrelated.example', 'sec-fetch-site': 'cross-site' });
+  const simultaneous = [add, { ...add, email: delegateEmail.toUpperCase() }];
+  const results = await Promise.all(simultaneous.map(input => owner.request('/api/admin-auth', input)));
+  assert.deepEqual(results.map(result => result.status).sort(), [200, 409]);
+  assert.ok(results.every(result => result.setCookies.length === 0));
+  assert.equal((await db.prepare("SELECT COUNT(*) AS n FROM store_users WHERE role='admin'").first()).n, 2);
+  const delegate = client();
+  await admin(delegate, { action: 'login', email: delegateEmail, password: delegatePassword });
+  const delegatedUser = (await bootstrap(delegate)).user;
+  assert.equal(delegatedUser.role, 'admin');
+  assert.equal(delegatedUser.isStoreOwner, false);
+  assert.notEqual(delegatedUser.id, ownerId);
+  assert.equal((await db.prepare('SELECT granted_by FROM admin_credentials WHERE user_id=?').bind(delegatedUser.id).first()).granted_by, ownerId);
+  await expect(delegate, '/api/store', { action: 'admin.settings.save', settings: { storeName: 'Delegated fixture' } });
+  assert.equal((await bootstrap(owner)).settings.storeName, 'Delegated fixture');
+  await admin(delegate, { ...add, currentPassword: delegatePassword, email: 'unauthorized@example.test' }, 403);
+  await admin(delegate, { action: 'credentials.change', newEmail: 'unauthorized@example.test', currentPassword: delegatePassword, newPassword: nextPassword }, 403);
+  pass('Only the native owner can add admins, concurrent duplicates roll back, and a delegated admin can manage the same store from a separate device');
+
+  await admin(owner, { ...add, email: 'second-admin@example.test' });
+  const obsoleteCookie = owner.cookie;
+  const changedEmail = 'updated-owner@example.test';
+  const rotation = { action: 'credentials.change', newEmail: changedEmail, currentPassword: password, newPassword: nextPassword };
+  await admin(owner, { ...rotation, newEmail: delegateEmail }, 409);
+  assert.equal((await bootstrap(owner)).user.email, adminEmail);
+  await admin(owner, rotation);
+  assert.equal((await bootstrap(client(obsoleteCookie))).user, null);
+  await admin(client(), { action: 'login', email: adminEmail, password }, 401);
+  const freshOwner = client();
+  await admin(freshOwner, { action: 'login', email: changedEmail, password: nextPassword });
+  const updatedOwner = await bootstrap(freshOwner);
+  assert.equal(updatedOwner.user.id, ownerId);
+  assert.equal(updatedOwner.user.email, changedEmail);
+  assert.equal(updatedOwner.user.balanceCents, 2500);
+  assert.ok(updatedOwner.transactions.some(item => item.id === 'qa-v11-history'));
+  assert.equal((await db.prepare('SELECT email FROM store_users WHERE id=?').bind(ownerId).first()).email, platformEmail);
+  const oldDelegateCookie = delegate.cookie;
+  await admin(delegate, { action: 'password.change', currentPassword: delegatePassword, newPassword: nextPassword });
+  assert.equal((await bootstrap(client(oldDelegateCookie))).user, null);
+  assert.equal((await bootstrap(delegate)).user.id, delegatedUser.id);
+  await db.prepare("UPDATE store_settings SET value='different-owner' WHERE key='owner_user_id'").run();
+  assert.equal((await bootstrap(delegate)).user, null);
+  await admin(client(), { action: 'login', email: delegateEmail, password: nextPassword }, 401);
+  pass('Credential rotation preserves owner history, revokes only the affected account sessions, and keeps delegated access tied to the active owner');
+} finally {
+  await delegation.runtime.dispose();
+}
+
 console.log(`All ${passed} native administrator authentication checks passed. Only disposable Worker data was used.`);

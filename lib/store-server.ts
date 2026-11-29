@@ -103,9 +103,13 @@ async function ensureUser(identity: ChatGPTUser): Promise<StoreUser> {
     db.prepare("INSERT OR IGNORE INTO store_users(id,name,email,role,balance_cents,created_at) SELECT ?,?,?,CASE WHEN (SELECT value FROM store_settings WHERE key='owner_user_id')=? THEN 'admin' ELSE 'customer' END,0,?").bind(identity.userId,identity.displayName.slice(0,100),identity.email,identity.userId,at),
     db.prepare("UPDATE store_users SET email=? WHERE id=?").bind(identity.email,identity.userId),
   ]);
-  const row = await db.prepare("SELECT * FROM store_users WHERE id=?").bind(identity.userId).first<Row>();
+  const row = await db.prepare(`SELECT u.*, u.id=(SELECT value FROM store_settings WHERE key='owner_user_id') AS is_store_owner,
+    EXISTS(SELECT 1 FROM admin_credentials c WHERE c.user_id=u.id) AS has_admin_credentials
+    FROM store_users u WHERE u.id=?`).bind(identity.userId).first<Row>();
   if (!row) throw new StoreError("Unable to open your store account.",500);
-  return mapUser(row);
+  const user = mapUser(row);
+  if (user.role !== "admin" || row.is_store_owner !== 1) return { ...user, role: "customer" };
+  return { ...user, isStoreOwner: true, hasAdminCredentials: row.has_admin_credentials === 1 };
 }
 async function currentUser(required = false): Promise<StoreUser | null> {
   const admin = await getAdminAuthUser();
