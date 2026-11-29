@@ -20,7 +20,7 @@ export function normalizeEmail(value: unknown): string {
   if (email.length > 254 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || /[\u0000-\u0020\u007f]/.test(email)) throw new CustomerAuthError("Enter a valid email address.");
   return email;
 }
-export function validatePassword(value: unknown, minimum = 12): string {
+export function validatePassword(value: unknown, minimum = 6): string {
   if (typeof value !== "string" || value.length < minimum || value.length > 128) throw new CustomerAuthError(`Password must contain ${minimum}–128 characters.`);
   return value; // Passwords are never trimmed, normalized, or truncated.
 }

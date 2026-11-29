@@ -13,8 +13,8 @@ if (target.protocol !== 'http:' || !['127.0.0.1', 'localhost', '[::1]'].includes
 const base = target.origin;
 const run = `auth-${Date.now()}-${randomUUID().slice(0, 8)}`;
 const email = `${run}@example.test`;
-const password = randomBytes(24).toString('base64url');
-const changedPassword = randomBytes(24).toString('base64url');
+const password = randomBytes(3).toString('hex'); // Exercise the six-character minimum.
+const changedPassword = randomBytes(3).toString('hex');
 const otherEmail = `${run}-other@example.test`;
 let passed = 0;
 const pass = label => { passed++; console.log(`PASS ${label}`); };
@@ -131,6 +131,7 @@ assert.ok((await bootstrap(first)).orders.some(order => order.id === purchase.re
 pass('Logout revokes the server session; login restores the same account and order history');
 
 const oldSession = second.cookie;
+await auth(first, { action: 'password.change', currentPassword: password, newPassword: 'short' }, 400);
 const badChange = await first.request('/api/auth', { action: 'password.change', currentPassword: `${password}-wrong`, newPassword: changedPassword });
 assert.ok([400, 401].includes(badChange.status));
 await auth(first, { action: 'password.change', currentPassword: password, newPassword: changedPassword });

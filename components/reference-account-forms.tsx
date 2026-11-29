@@ -142,7 +142,7 @@ export function ReferenceProfile({ data, mutate, busy, preview = false }: Refere
     const form = event.currentTarget;
     const invalid = (field: string, message: string) => { setPasswordErrorField(field); setPasswordError(message); (form.elements.namedItem(field) as HTMLInputElement | null)?.focus(); };
     if (!currentPassword || currentPassword.length > 128) { invalid("raf-current-password", "សូមបញ្ចូលពាក្យសម្ងាត់បច្ចុប្បន្ន។"); return; }
-    if (newPassword.length < 12 || newPassword.length > 128) { invalid("raf-new-password", "ពាក្យសម្ងាត់ថ្មីត្រូវមានពី ១២ ដល់ ១២៨ តួអក្សរ។"); return; }
+    if (newPassword.length < 6 || newPassword.length > 128) { invalid("raf-new-password", "ពាក្យសម្ងាត់ថ្មីត្រូវមានពី ៦ ដល់ ១២៨ តួអក្សរ។"); return; }
     if (newPassword !== confirmation) { invalid("raf-confirm-password", "ពាក្យសម្ងាត់ទាំងពីរមិនដូចគ្នាទេ។ សូមពិនិត្យម្ដងទៀត។"); return; }
     setPasswordSubmitting(true);
     try {
@@ -171,9 +171,9 @@ export function ReferenceProfile({ data, mutate, busy, preview = false }: Refere
         <h3>ប្ដូរពាក្យសម្ងាត់ / Change Password</h3>
         {canChangePassword ? <form className="raf-password-form" onSubmit={changePassword} noValidate aria-busy={passwordSubmitting}>
           <ProfilePasswordField id="raf-current-password" label="ពាក្យសម្ងាត់បច្ចុប្បន្ន / Current password" value={currentPassword} onChange={value => { setCurrentPassword(value); clearPasswordFeedback(); }} autoComplete="current-password" disabled={locked} invalid={passwordErrorField === "raf-current-password"} description={passwordErrorField === "raf-current-password" ? "raf-password-error" : undefined} />
-          <ProfilePasswordField id="raf-new-password" label="ពាក្យសម្ងាត់ថ្មី / New password" value={newPassword} onChange={value => { setNewPassword(value); clearPasswordFeedback(); }} autoComplete="new-password" minLength={12} disabled={locked} invalid={passwordErrorField === "raf-new-password"} description={passwordErrorField === "raf-new-password" ? "raf-password-error" : "raf-password-help"} />
-          <ProfilePasswordField id="raf-confirm-password" label="បញ្ជាក់ពាក្យសម្ងាត់ថ្មី / Confirm password" value={confirmation} onChange={value => { setConfirmation(value); clearPasswordFeedback(); }} autoComplete="new-password" minLength={12} disabled={locked} invalid={passwordErrorField === "raf-confirm-password"} description={passwordErrorField === "raf-confirm-password" ? "raf-password-error" : undefined} />
-          <p className="raf-password-help" id="raf-password-help">ពាក្យសម្ងាត់ថ្មីសម្រាប់ហាងនេះត្រូវមានពី ១២ ដល់ ១២៨ តួអក្សរ។</p>
+          <ProfilePasswordField id="raf-new-password" label="ពាក្យសម្ងាត់ថ្មី / New password" value={newPassword} onChange={value => { setNewPassword(value); clearPasswordFeedback(); }} autoComplete="new-password" minLength={6} disabled={locked} invalid={passwordErrorField === "raf-new-password"} description={passwordErrorField === "raf-new-password" ? "raf-password-error" : "raf-password-help"} />
+          <ProfilePasswordField id="raf-confirm-password" label="បញ្ជាក់ពាក្យសម្ងាត់ថ្មី / Confirm password" value={confirmation} onChange={value => { setConfirmation(value); clearPasswordFeedback(); }} autoComplete="new-password" minLength={6} disabled={locked} invalid={passwordErrorField === "raf-confirm-password"} description={passwordErrorField === "raf-confirm-password" ? "raf-password-error" : undefined} />
+          <p className="raf-password-help" id="raf-password-help">ពាក្យសម្ងាត់ថ្មីសម្រាប់ហាងនេះត្រូវមានពី ៦ ដល់ ១២៨ តួអក្សរ។</p>
           {passwordError && <p className="raf-feedback raf-feedback-error" id="raf-password-error" role="alert">{passwordError}</p>}
           {passwordSuccess && <p className="raf-feedback raf-feedback-success" role="status">{passwordSuccess}</p>}
           <button className="raf-primary raf-profile-submit" type="submit" disabled={locked}>{passwordSubmitting && <Loader2 className="raf-spin" size={15} />}{passwordSubmitting ? "កំពុងប្ដូរ…" : "ប្ដូរពាក្យសម្ងាត់"}</button>

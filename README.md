@@ -1,8 +1,8 @@
-# SOAHOEM Store — version 6 customer account handover
+# SOAHOEM Store — version 7 customer account handover
 
 ## សេចក្ដីណែនាំ
 
-កំណែទី៦ នេះបង្កើតរូបរាងហាងតាមទំព័រសាធារណៈ និងទំព័រគណនីអតិថិជនរបស់ **soahoem.com** ដែលបានចូលពិនិត្យដោយមានសិទ្ធិ។ ទំព័រដែលបានពិនិត្យរួមមាន Home, Deposit, Gmail OTP, Order History ទាំងបីផ្ទាំង, My Profile និង API។ មិនបានចូលមើល Admin ឬទទួលបាន source code របស់គេហទំព័រដើមទេ ដូច្នេះផ្នែក Admin និងប្រព័ន្ធខាងក្រោយនៅក្នុងគម្រោងនេះជាការអនុវត្តដែលបង្កើតថ្មី។
+កំណែទី៧ នេះបង្កើតរូបរាងហាងតាមទំព័រសាធារណៈ និងទំព័រគណនីអតិថិជនរបស់ **soahoem.com** ដែលបានចូលពិនិត្យដោយមានសិទ្ធិ។ ទំព័រដែលបានពិនិត្យរួមមាន Home, Deposit, Gmail OTP, Order History ទាំងបីផ្ទាំង, My Profile និង API។ មិនបានចូលមើល Admin ឬទទួលបាន source code របស់គេហទំព័រដើមទេ ដូច្នេះផ្នែក Admin និងប្រព័ន្ធខាងក្រោយនៅក្នុងគម្រោងនេះជាការអនុវត្តដែលបង្កើតថ្មី។
 
 ប្រព័ន្ធនេះសម្រាប់សាកល្បង៖ គណនីទទួលបានសមតុល្យគំរូ **$25** ហើយទំនិញដែលប្រគល់ជូនមានតែទិន្នន័យ **DEMO-NOT-REAL**។ ការទិញ ការបញ្ចូលសមតុល្យ និងការអនុម័តទាំងអស់មិនមែនជាប្រតិបត្តិការប្រាក់ពិតទេ។ ការភ្ជាប់ ABA/KHQR និងការផ្គូផ្គងផ្នែក Admin ឬដំណាក់កាលដែលមិនទាន់បានឃើញ ត្រូវការការកំណត់បន្ថែម និងឯកសារ ឬរូបភាពយោងពីម្ចាស់គម្រោង។
 
@@ -66,9 +66,13 @@ Before enabling public access, the deployed database was inspected. It already c
 
 Select **Login/Register** on the homepage, then **បង្កើតគណនី** to register. Enter a name, email and a new password for this store, confirm it, and submit. The account opens automatically and remains available after logout or reload; login uses the same email and store password. New authenticated customers receive **2,500 demo cents ($25)** once. Purchases, profiles and permitted requests are stored in D1, but the balance and inventory remain demonstrations rather than real money or account credentials.
 
+### Password length update (version 7)
+
+At the owner’s request, registration and password changes now accept a minimum of **6 characters**, with the existing 128-character maximum. Frontend validation, confirmation fields, Khmer instructions, the customer guide and server validation use the same minimum. Existing passwords continue to work. The authentication smoke test now uses six-character passwords for registration and password changes and rejects five-character input.
+
 ### Authentication implementation
 
-The customer endpoint uses native `node:crypto` **scrypt N=32768, r=8, p=3**, a random 16-byte salt and a 32-byte hash. This parameter set follows an [OWASP scrypt alternative](https://cheatsheetseries.owasp.org/cheatsheets/Password_Storage_Cheat_Sheet.html#scrypt) and was verified against the installed Workers runtime; [Cloudflare documents native crypto support](https://developers.cloudflare.com/workers/runtime-apis/nodejs/crypto/). A bounded per-isolate queue permits one hashing operation at a time to control memory use. Passwords are 12–128 characters and are never trimmed or truncated.
+The customer endpoint uses native `node:crypto` **scrypt N=32768, r=8, p=3**, a random 16-byte salt and a 32-byte hash. This parameter set follows an [OWASP scrypt alternative](https://cheatsheetseries.owasp.org/cheatsheets/Password_Storage_Cheat_Sheet.html#scrypt) and was verified against the installed Workers runtime; [Cloudflare documents native crypto support](https://developers.cloudflare.com/workers/runtime-apis/nodejs/crypto/). A bounded per-isolate queue permits one hashing operation at a time to control memory use. Passwords are 6–128 characters and are never trimmed or truncated.
 
 Sessions use random 32-byte tokens; only SHA-256 token hashes are stored in D1. Production cookies are `__Host-soahoem_session`, with `HttpOnly`, `Secure`, `SameSite=Lax`, `Path=/`, no Domain, and a seven-day expiry. Exact HTTP loopback development uses `soahoem_session_dev`. Auth responses are uncached. Password changes use credential versions, revoke earlier sessions and issue a new current session. A supplied invalid or revoked native cookie does not fall back to a different platform identity. The explicit owner sign-in action first clears a stale native session before opening the owner identity flow.
 
