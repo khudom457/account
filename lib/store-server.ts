@@ -87,9 +87,8 @@ async function ensureUser(identity: ChatGPTUser): Promise<StoreUser> {
   const at = now();
   // Registration never claims ownership. Only the existing durable owner binding may grant a new profile admin access.
   await db.batch([
-    db.prepare("INSERT OR IGNORE INTO store_users(id,name,email,role,balance_cents,created_at) SELECT ?,?,?,CASE WHEN (SELECT value FROM store_settings WHERE key='owner_user_id')=? THEN 'admin' ELSE 'customer' END,2500,?").bind(identity.userId,identity.displayName.slice(0,100),identity.email,identity.userId,at),
+    db.prepare("INSERT OR IGNORE INTO store_users(id,name,email,role,balance_cents,created_at) SELECT ?,?,?,CASE WHEN (SELECT value FROM store_settings WHERE key='owner_user_id')=? THEN 'admin' ELSE 'customer' END,0,?").bind(identity.userId,identity.displayName.slice(0,100),identity.email,identity.userId,at),
     db.prepare("UPDATE store_users SET email=? WHERE id=?").bind(identity.email,identity.userId),
-    db.prepare("INSERT OR IGNORE INTO store_transactions(id,user_id,type,amount_cents,description,created_at) VALUES(?,?,'welcome',2500,'Welcome demo credit — not real money',?)").bind(`welcome_${identity.userId}`,identity.userId,at),
   ]);
   const row = await db.prepare("SELECT * FROM store_users WHERE id=?").bind(identity.userId).first<Row>();
   if (!row) throw new StoreError("Unable to open your store account.",500);

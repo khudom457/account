@@ -35,7 +35,7 @@ export function makePreview(data: Bootstrap): Bootstrap {
     name: "Demo Customer",
     email: "demo@example.test",
     role: "customer",
-    balanceCents: 2500,
+    balanceCents: 0,
     createdAt: now(),
   };
   return {
@@ -44,7 +44,7 @@ export function makePreview(data: Bootstrap): Bootstrap {
     user,
     orders: [],
     topups: [],
-    transactions: [{ id: "preview-welcome", type: "credit", amountCents: 2500, description: "Preview credit · demonstration only, no real money", createdAt: user.createdAt }],
+    transactions: [],
     tickets: [],
   };
 }
@@ -92,7 +92,7 @@ export function applyPreview(source: Bootstrap, input: any): { data: Bootstrap; 
         throw new Error(`Only ${product.stock} items remain in preview stock.`);
       }
       const totalCents = integer(unitPriceCents * quantity, "Order total", 0);
-      if (user.balanceCents < totalCents) throw new Error("Insufficient demo balance. Try a smaller order or start a new customer preview for fresh demo credit.");
+      if (user.balanceCents < totalCents) throw new Error("Insufficient balance. Create or sign in to your store account to request a wallet top-up.");
       const orderId = identifier("order");
       const order: PreviewOrder = {
         id: orderId,

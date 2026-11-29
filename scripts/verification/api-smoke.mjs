@@ -44,6 +44,14 @@ pass('Configured local owner is admin; a new customer cannot administer');
 
 const product=before.products.find(p=>p.id==='kh-01');
 assert.ok(product && product.stock>=3);
+const fixtureCredit=2500;
+for (const user of [customer,owner]) {
+  const previousBalance=(await get(user)).user.balanceCents;
+  const funding=await post(user,{action:'topup.create',amountCents:fixtureCredit,reference:`${runId}-fund-${user.id}`});
+  await post(owner,{action:'admin.topup.review',id:funding.data.id,status:'approved',note:'Explicit local QA purchase funding'});
+  assert.equal((await get(user)).user.balanceCents,previousBalance+fixtureCredit);
+}
+pass('Explicit approved local test top-ups fund each purchasing identity');
 const saved=await post(customer,{action:'order.create',productId:product.id,quantity:2,license:'monthly',months:1,requestId:`${runId}-order`});
 assert.ok(saved.data.order);assert.equal(saved.data.order.delivery.length,2);
 assert.ok(saved.data.order.delivery.every(s=>s.startsWith('DEMO-NOT-REAL')));
@@ -51,7 +59,7 @@ assert.equal(saved.data.order.userId,customer.id);assert.equal(saved.data.order.
 const retry=await post(customer,{action:'order.create',productId:product.id,quantity:2,license:'monthly',months:1,requestId:`${runId}-order`});
 assert.equal(retry.data.id,saved.data.id);assert.equal(retry.data.replayed,true);
 let after=await get(customer);
-assert.equal(after.user.balanceCents,before.user.balanceCents-2*product.priceCents);
+assert.equal(after.user.balanceCents,before.user.balanceCents+fixtureCredit-2*product.priceCents);
 assert.equal(after.products.find(p=>p.id===product.id).stock,product.stock-2);
 pass('D1 order delivers two demo units, debits once, and replays idempotently');
 

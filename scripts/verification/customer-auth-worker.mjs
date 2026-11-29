@@ -3,6 +3,7 @@
 import { readdir, readFile } from 'node:fs/promises';
 import { resolve, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import assert from 'node:assert/strict';
 import { Miniflare } from 'miniflare';
 import { runCustomerAuthSmoke } from './customer-auth-smoke.mjs';
 
@@ -39,7 +40,46 @@ try {
       await database.prepare(statement).run();
     }
   }
-  await runCustomerAuthSmoke('http://127.0.0.1:4173', (url, init) => runtime.dispatchFetch(url, init));
+  const origin = 'http://127.0.0.1:4173';
+  async function platformBootstrap(id, email) {
+    const response = await runtime.dispatchFetch(`${origin}/api/store`, { headers: { 'oai-authenticated-user-id': id, 'oai-authenticated-user-email': email } });
+    assert.equal(response.status, 200);
+    return response.json();
+  }
+  // Historical owner data exists only in this non-persistent Miniflare database.
+  const historicalAt = '2026-01-01T00:00:00.000Z';
+  await database.batch([
+    database.prepare("INSERT INTO store_settings(key,value) VALUES('owner_user_id','qa-local-owner')"),
+    database.prepare("INSERT INTO store_users(id,name,email,role,balance_cents,created_at) VALUES('qa-local-owner','QA Owner','qa-owner@example.test','admin',2500,?)").bind(historicalAt),
+    database.prepare("INSERT INTO store_transactions(id,user_id,type,amount_cents,description,created_at) VALUES('welcome_qa-local-owner','qa-local-owner','welcome',2500,'Historical local fixture credit',?)").bind(historicalAt),
+  ]);
+  for (let attempt = 0; attempt < 2; attempt++) {
+    const newcomer = await platformBootstrap('qa-local-zero-customer', 'qa-zero@example.test');
+    assert.equal(newcomer.user.role, 'customer');
+    assert.equal(newcomer.user.balanceCents, 0);
+    assert.deepEqual(newcomer.transactions, []);
+    const existing = await platformBootstrap('qa-local-owner', 'qa-owner@example.test');
+    assert.equal(existing.user.role, 'admin');
+    assert.equal(existing.user.balanceCents, 2500);
+    assert.equal(existing.user.createdAt, historicalAt);
+    assert.deepEqual(existing.transactions.map(({ id, type, amountCents }) => ({ id, type, amountCents })), [{ id: 'welcome_qa-local-owner', type: 'welcome', amountCents: 2500 }]);
+  }
+  console.log('PASS new platform profiles start at zero without credit; existing balance and historical transactions survive repeated bootstrap');
+  await runCustomerAuthSmoke(origin, (url, init) => runtime.dispatchFetch(url, init), {
+    async fundCustomer(userId) {
+      assert.match(userId, /^customer_[a-f0-9]{32}$/);
+      const customer = await database.prepare('SELECT role,balance_cents FROM store_users WHERE id=?').bind(userId).first();
+      assert.equal(customer?.role, 'customer');
+      assert.equal(customer?.balance_cents, 0);
+      const amountCents = 2500;
+      const result = await database.batch([
+        database.prepare("UPDATE store_users SET balance_cents=? WHERE id=? AND role='customer' AND balance_cents=0").bind(amountCents, userId),
+        database.prepare("INSERT INTO store_transactions(id,user_id,type,amount_cents,description,created_at) VALUES(?,?,'test-fixture',?,'Explicit disposable-worker funding; not signup credit',?)").bind(`test-funding-${userId}`, userId, amountCents, new Date().toISOString()),
+      ]);
+      assert.equal(result[0].meta.changes, 1);
+      return amountCents;
+    },
+  });
   const stored = await database.prepare('SELECT COUNT(*) AS total, SUM(CASE WHEN password_hash LIKE ? THEN 1 ELSE 0 END) AS hashed FROM customer_credentials').bind('scrypt$32768$8$3$%').first();
   if (!stored || stored.total < 2 || stored.total !== stored.hashed) throw new Error('Stored credentials did not use the expected password KDF.');
   const orphan = await database.prepare('SELECT COUNT(*) AS n FROM store_users u LEFT JOIN customer_credentials c ON c.user_id=u.id WHERE u.id LIKE ? AND c.user_id IS NULL').bind('customer_%').first();

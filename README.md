@@ -1,10 +1,10 @@
-# SOAHOEM Store — version 7 customer account handover
+# SOAHOEM Store — version 8 customer account handover
 
 ## សេចក្ដីណែនាំ
 
-កំណែទី៧ នេះបង្កើតរូបរាងហាងតាមទំព័រសាធារណៈ និងទំព័រគណនីអតិថិជនរបស់ **soahoem.com** ដែលបានចូលពិនិត្យដោយមានសិទ្ធិ។ ទំព័រដែលបានពិនិត្យរួមមាន Home, Deposit, Gmail OTP, Order History ទាំងបីផ្ទាំង, My Profile និង API។ មិនបានចូលមើល Admin ឬទទួលបាន source code របស់គេហទំព័រដើមទេ ដូច្នេះផ្នែក Admin និងប្រព័ន្ធខាងក្រោយនៅក្នុងគម្រោងនេះជាការអនុវត្តដែលបង្កើតថ្មី។
+កំណែទី៨ នេះបង្កើតរូបរាងហាងតាមទំព័រសាធារណៈ និងទំព័រគណនីអតិថិជនរបស់ **soahoem.com** ដែលបានចូលពិនិត្យដោយមានសិទ្ធិ។ ទំព័រដែលបានពិនិត្យរួមមាន Home, Deposit, Gmail OTP, Order History ទាំងបីផ្ទាំង, My Profile និង API។ មិនបានចូលមើល Admin ឬទទួលបាន source code របស់គេហទំព័រដើមទេ ដូច្នេះផ្នែក Admin និងប្រព័ន្ធខាងក្រោយនៅក្នុងគម្រោងនេះជាការអនុវត្តដែលបង្កើតថ្មី។
 
-ប្រព័ន្ធនេះសម្រាប់សាកល្បង៖ គណនីទទួលបានសមតុល្យគំរូ **$25** ហើយទំនិញដែលប្រគល់ជូនមានតែទិន្នន័យ **DEMO-NOT-REAL**។ ការទិញ ការបញ្ចូលសមតុល្យ និងការអនុម័តទាំងអស់មិនមែនជាប្រតិបត្តិការប្រាក់ពិតទេ។ ការភ្ជាប់ ABA/KHQR និងការផ្គូផ្គងផ្នែក Admin ឬដំណាក់កាលដែលមិនទាន់បានឃើញ ត្រូវការការកំណត់បន្ថែម និងឯកសារ ឬរូបភាពយោងពីម្ចាស់គម្រោង។
+ប្រព័ន្ធនេះសម្រាប់សាកល្បង៖ គណនីថ្មីចាប់ផ្ដើមមានសមតុល្យ **$0.00** ហើយទំនិញដែលប្រគល់ជូនមានតែទិន្នន័យ **DEMO-NOT-REAL**។ ការទិញ ការបញ្ចូលសមតុល្យ និងការអនុម័តទាំងអស់មិនមែនជាប្រតិបត្តិការប្រាក់ពិតទេ។ ការភ្ជាប់ ABA/KHQR និងការផ្គូផ្គងផ្នែក Admin ឬដំណាក់កាលដែលមិនទាន់បានឃើញ ត្រូវការការកំណត់បន្ថែម និងឯកសារ ឬរូបភាពយោងពីម្ចាស់គម្រោង។
 
 ## Scope and implemented features
 
@@ -64,7 +64,11 @@ Before enabling public access, the deployed database was inspected. It already c
 
 ### Saved customer account
 
-Select **Login/Register** on the homepage, then **បង្កើតគណនី** to register. Enter a name, email and a new password for this store, confirm it, and submit. The account opens automatically and remains available after logout or reload; login uses the same email and store password. New authenticated customers receive **2,500 demo cents ($25)** once. Purchases, profiles and permitted requests are stored in D1, but the balance and inventory remain demonstrations rather than real money or account credentials.
+Select **Login/Register** on the homepage, then **បង្កើតគណនី** to register. Enter a name, email and a new password for this store, confirm it, and submit. The account opens automatically and remains available after logout or reload; login uses the same email and store password. New authenticated customers start with **$0.00** and no automatic welcome credit. Purchases, profiles and permitted requests are stored in D1, but the balance and inventory remain demonstrations rather than real money or account credentials.
+
+### Initial balance update (version 8)
+
+New email/password accounts and new platform-backed profiles start with **0 cents ($0.00)**. The automatic $25 welcome balance and its transaction have been removed. The customer-only browser demonstration also starts at $0.00 with an empty transaction history. Reloading or signing in does not add credit. Existing saved account balances and transaction histories remain intact; there is no balance-reset migration. A pending top-up does not change the balance until an administrator approves it.
 
 ### Password length update (version 7)
 
@@ -80,9 +84,9 @@ Auth requests require same-origin JSON over HTTPS (except exact loopback develop
 
 ### Customer-only browser demonstration
 
-Select **សាកល្បងជាអតិថិជន** from the registration or login page, or open `/home?preview=1`. This enters an isolated **Demo Customer** with $25 fictional credit. It does not create a saved account and cannot access Admin functions. It copies active catalog presentation only and clears all original personal records and administrator data.
+Select **សាកល្បងជាអតិថិជន** from the registration or login page, or open `/home?preview=1`. This enters an isolated **Demo Customer** with a $0.00 balance. It does not create a saved account and cannot access Admin functions. It copies active catalog presentation only and clears all original personal records and administrator data.
 
-- Demo purchases, profile edits and deposit requests remain in browser memory; reloading resets them.
+- Profile edits and deposit requests remain in browser memory; reloading resets them. The empty preview wallet cannot complete a paid order.
 - The customer preview never grants the administrator role or lets the customer approve top-ups.
 - Demo delivery contains only `DEMO-NOT-REAL` placeholders.
 - Exiting the preview restores the server account, if signed in, or the public storefront.
@@ -164,6 +168,8 @@ node --import ./scripts/sites-env.mjs ./node_modules/wrangler/bin/wrangler.js d1
 Apply later pending migration files in order, substituting their paths. Do not replay a migration already applied. The `--local` command affects only the local preview database. Hosted migrations are applied through the Sites publication workflow. Do not commit local runtime state, generated credentials or environment secrets.
 
 ## Verification and limits
+
+The version 8 integration suite checks zero starting balances and empty transaction histories, repeated login/reload without added credit, rejection of unfunded purchases without inventory changes, and preservation of existing platform balances and historical transactions. Purchase-history and idempotency checks receive explicit funding only in the disposable local Worker database; they no longer rely on signup credit.
 
 **Version 6 native authentication verification passed:** the actual compiled Worker, running with disposable D1 and both schema migrations, passed seven integration groups covering registration, cookie sessions, normalized-email uniqueness, generic failed-login errors, customer-only authorization, simultaneous sign-ins, persistent demo purchases and idempotency, cross-customer order isolation, logout revocation, invalid-cookie/platform-identity precedence, password rotation and persistent throttling. A further database check confirmed the expected password hash format and no orphan registration records. Nineteen focused core validation checks and the bounded KDF queue checks also passed. TypeScript and the production build passed.
 

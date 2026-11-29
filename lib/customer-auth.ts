@@ -77,9 +77,8 @@ async function register(request: Request, input: Row): Promise<Response> {
   const id = `customer_${crypto.randomUUID().replaceAll("-","")}`;
   const at = now();
   const statements = [
-    db.prepare("INSERT INTO store_users(id,name,email,role,balance_cents,created_at) VALUES(?,?,?,'customer',2500,?)").bind(id,name,email,new Date(at).toISOString()),
+    db.prepare("INSERT INTO store_users(id,name,email,role,balance_cents,created_at) VALUES(?,?,?,'customer',0,?)").bind(id,name,email,new Date(at).toISOString()),
     db.prepare("INSERT INTO customer_credentials(user_id,email_normalized,password_hash,version,created_at,updated_at) VALUES(?,?,?,1,?,?)").bind(id,email,passwordHash,at,at),
-    db.prepare("INSERT INTO store_transactions(id,user_id,type,amount_cents,description,created_at) VALUES(?,?,'welcome',2500,'Welcome demo credit — not real money',?)").bind(`welcome_${id}`,id,new Date(at).toISOString()),
     db.prepare("INSERT INTO customer_sessions(token_hash,user_id,credential_version,created_at,expires_at) VALUES(?,?,1,?,?)").bind(tokenHash,id,at,at+SESSION_SECONDS*1000),
     sessionCleanup(db,at),
   ];
