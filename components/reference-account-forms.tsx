@@ -34,6 +34,7 @@ function useFormFeedback() {
     "The passwords do not match. Please check them again.": "ពាក្យសម្ងាត់ទាំងពីរមិនដូចគ្នាទេ។ សូមពិនិត្យម្ដងទៀត។",
     "Unable to change your password. Please try again.": "មិនអាចប្ដូរពាក្យសម្ងាត់បាន។ សូមព្យាយាមម្ដងទៀត។",
     "Your password has been changed. Sessions on other devices have been signed out.": "ពាក្យសម្ងាត់ត្រូវបានប្ដូររួចរាល់។ ការចូលគណនីលើឧបករណ៍ផ្សេងទៀតត្រូវបានបញ្ចប់។",
+    "Your password has been changed. Other sessions using your store password have been signed out.": "ពាក្យសម្ងាត់បានប្ដូរ។ ការចូលគណនីផ្សេងទៀតដែលប្រើពាក្យសម្ងាត់ហាងត្រូវបានបញ្ចប់។",
     "Unable to connect. Please try again.": "មិនអាចភ្ជាប់បាន។ សូមព្យាយាមម្ដងទៀត។",
   };
   return (message: string) => messages[message] ? t(messages[message], message) : translateMessage(message);
@@ -187,7 +188,7 @@ export function ReferenceProfile({ data, mutate, busy, preview = false }: Refere
       const body = await response.json().catch(() => null) as { ok?: boolean; error?: string } | null;
       if (!response.ok || !body?.ok) throw new Error(body?.error || "Unable to change your password. Please try again.");
       setCurrentPassword(""); setNewPassword(""); setConfirmation("");
-      setPasswordSuccess("Your password has been changed. Sessions on other devices have been signed out.");
+      setPasswordSuccess(data.user?.role === "admin" ? "Your password has been changed. Other sessions using your store password have been signed out." : "Your password has been changed. Sessions on other devices have been signed out.");
     } catch (failure) {
       setPasswordError(failure instanceof Error ? failure.message : "Unable to connect. Please try again.");
     } finally { setPasswordSubmitting(false); }
