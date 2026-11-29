@@ -1,8 +1,8 @@
-# SOAHOEM Store — version 8 customer account handover
+# SOAHOEM Store — version 9 customer account handover
 
 ## សេចក្ដីណែនាំ
 
-កំណែទី៨ នេះបង្កើតរូបរាងហាងតាមទំព័រសាធារណៈ និងទំព័រគណនីអតិថិជនរបស់ **soahoem.com** ដែលបានចូលពិនិត្យដោយមានសិទ្ធិ។ ទំព័រដែលបានពិនិត្យរួមមាន Home, Deposit, Gmail OTP, Order History ទាំងបីផ្ទាំង, My Profile និង API។ មិនបានចូលមើល Admin ឬទទួលបាន source code របស់គេហទំព័រដើមទេ ដូច្នេះផ្នែក Admin និងប្រព័ន្ធខាងក្រោយនៅក្នុងគម្រោងនេះជាការអនុវត្តដែលបង្កើតថ្មី។
+កំណែទី៩ នេះបង្កើតរូបរាងហាងតាមទំព័រសាធារណៈ និងទំព័រគណនីអតិថិជនរបស់ **soahoem.com** ដែលបានចូលពិនិត្យដោយមានសិទ្ធិ។ ទំព័រដែលបានពិនិត្យរួមមាន Home, Deposit, Gmail OTP, Order History ទាំងបីផ្ទាំង, My Profile និង API។ មិនបានចូលមើល Admin ឬទទួលបាន source code របស់គេហទំព័រដើមទេ ដូច្នេះផ្នែក Admin និងប្រព័ន្ធខាងក្រោយនៅក្នុងគម្រោងនេះជាការអនុវត្តដែលបង្កើតថ្មី។
 
 ប្រព័ន្ធនេះសម្រាប់សាកល្បង៖ គណនីថ្មីចាប់ផ្ដើមមានសមតុល្យ **$0.00** ហើយទំនិញដែលប្រគល់ជូនមានតែទិន្នន័យ **DEMO-NOT-REAL**។ ការទិញ ការបញ្ចូលសមតុល្យ និងការអនុម័តទាំងអស់មិនមែនជាប្រតិបត្តិការប្រាក់ពិតទេ។ ការភ្ជាប់ ABA/KHQR និងការផ្គូផ្គងផ្នែក Admin ឬដំណាក់កាលដែលមិនទាន់បានឃើញ ត្រូវការការកំណត់បន្ថែម និងឯកសារ ឬរូបភាពយោងពីម្ចាស់គម្រោង។
 
@@ -73,6 +73,14 @@ New email/password accounts and new platform-backed profiles start with **0 cent
 ### Password length update (version 7)
 
 At the owner’s request, registration and password changes now accept a minimum of **6 characters**, with the existing 128-character maximum. Frontend validation, confirmation fields, Khmer instructions, the customer guide and server validation use the same minimum. Existing passwords continue to work. The authentication smoke test now uses six-character passwords for registration and password changes and rejects five-character input.
+
+### Khmer and English (version 9)
+
+Use the language selector in the storefront header or account-entry toolbar to choose **ខ្មែរ** or **English**. Khmer is the default. Selection updates the interface immediately and is remembered in this browser across page navigation and reloads. The page language attribute follows the selection for assistive technology. If browser storage is unavailable, switching still works for the current page.
+
+Both languages cover the public catalog, exact imported product descriptions, login/registration, customer navigation, deposit/profile/history, mail-service notice, API explanations, purchase and delivery dialogs, support, customer guide and administrator controls. Form values, selected plans, requests and account sessions are preserved during a language switch. Application validation and server errors are localized; customer-entered names, messages, custom catalog content, technical identifiers, delivered data and executable API examples retain their original values. Prices remain in USD. Language preference does not change the six-character password minimum or the $0.00 initial wallet balance.
+
+The shared `LocaleProvider` owns language preference and `LanguageSwitcher`; `lib/i18n.ts` localizes application feedback. Components render explicit Khmer/English copy without replacing DOM text or modifying stored business data. No translation service or new dependency is used.
 
 ### Authentication implementation
 
@@ -168,6 +176,8 @@ node --import ./scripts/sites-env.mjs ./node_modules/wrangler/bin/wrangler.js d1
 Apply later pending migration files in order, substituting their paths. Do not replay a migration already applied. The `--local` command affects only the local preview database. Hosted migrations are applied through the Sites publication workflow. Do not commit local runtime state, generated credentials or environment secrets.
 
 ## Verification and limits
+
+**Version 9 language verification:** browser review covered Khmer/English storefronts, preference across full navigation and reload, registration validation in both languages, preserved form input and selected three-month license after switching, deposit validation, order-history tabs and API guidance. At 390px storefront and 320px registration/customer frames, both languages remained within the document width. Language changes synchronized between same-origin preview frames. No real credential or payment was submitted during these checks.
 
 The version 8 integration suite checks zero starting balances and empty transaction histories, repeated login/reload without added credit, rejection of unfunded purchases without inventory changes, and preservation of existing platform balances and historical transactions. Purchase-history and idempotency checks receive explicit funding only in the disposable local Worker database; they no longer rely on signup credit.
 

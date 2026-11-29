@@ -1,5 +1,7 @@
 import type { Metadata } from "next";
+import { LocaleProvider } from "@/components/locale-provider";
 import "./globals.css";
+import "./language.css";
 
 export const metadata: Metadata = {
   title: "SOAHOEM Store | ហាងទំនិញឌីជីថល",
@@ -17,7 +19,7 @@ export default function RootLayout({
 }>) {
   return (
     <html lang="km">
-      <body className="antialiased">{children}</body>
+      <body className="antialiased"><LocaleProvider>{children}</LocaleProvider></body>
     </html>
   );
 }

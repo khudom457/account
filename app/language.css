@@ -1,0 +1,13 @@
+.language-switcher { position: relative; display: inline-flex; align-items: center; flex: 0 0 auto; min-height: 36px; color: var(--text, #494757); border-radius: 6px; }
+.language-switcher select { appearance: none; -webkit-appearance: none; min-height: 36px; width: 100%; margin: 0; padding: 7px 24px 7px 30px; border: 1px solid var(--line, #e9e7ee); border-radius: 6px; background: var(--surface, #fff); color: inherit; font-family: 'Public Sans', 'Noto Sans Khmer', sans-serif; font-size: 14px; line-height: 1.5; cursor: pointer; }
+.language-switcher-icon, .language-switcher-chevron { position: absolute; top: 50%; transform: translateY(-50%); pointer-events: none; }
+.language-switcher-icon { left: 9px; }
+.language-switcher-chevron { right: 7px; }
+.language-switcher select:hover { border-color: var(--primary, #7367f0); }
+.language-switcher select:focus-visible { outline: 3px solid #b7afff; outline-offset: 2px; }
+html[lang='km'] .reference-history-card h1, html[lang='km'] .reference-otp-page-title, html[lang='km'] .reference-otp-service-heading h2 { line-height: 1.65; }
+html[lang='km'] .reference-history-tabs { height: auto; min-height: 38px; }
+html[lang='km'] .reference-history-tabs button { line-height: 1.7; }
+html[lang='km'] .reference-otp-service-card { height: auto; min-height: 216px; gap: 12px; }
+html[lang='km'] .reference-otp-service-description { line-height: 1.8; }
+html[lang='km'] .reference-otp-history-heading { flex-wrap: wrap; gap: 6px; }

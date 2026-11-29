@@ -51,3 +51,7 @@
 @media(max-width:991.98px) { .sf-detail-layout { grid-template-columns: minmax(0,1fr); gap: 24px; } .sf-detail-sidebar { padding-top: 0; } .sf-detail-purchase { padding: 24px; } }
 @media(max-width:575.98px) { .sf-storefront .sf-tool-detail>h1 { font-size: 18px; line-height: 1.5; margin-bottom: 18px; } .sf-detail-layout { padding: 16px; } .sf-detail-image { border-radius: 16px; } .sf-detail-purchase { padding: 20px; } .sf-detail-description>p, .sf-detail-tutorials, .sf-detail-support>p { font-size: 15px; } .sf-detail-support>.sf-support-attribution { font-size: 12px; } }
 @media(prefers-reduced-motion:reduce) { .sf-plan-box { transition: none; } }
+
+.sf-tool-detail>h1,.sf-detail-description>h2,.sf-detail-purchase>h2{overflow-wrap:anywhere}
+.sf-plan-box>span{text-align:center}
+.sf-storefront[data-language=en] .sf-detail-purchase>h2,.sf-storefront[data-language=en] .sf-license-demo{font-family:'Public Sans','Noto Sans Khmer',sans-serif}

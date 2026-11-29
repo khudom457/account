@@ -10,3 +10,8 @@
 [data-theme='dark'] .reference-auth-error{color:#ffb5ba;background:rgb(234 84 85 / 12%);border-color:rgb(234 84 85 / 30%)}[data-theme='dark'] .reference-auth-password>button:hover:not(:disabled){color:#b6aaff;background:rgb(182 170 255 / 10%)}
 @media(max-width:575px){.reference-auth-screen{padding-top:84px;padding-bottom:64px}.reference-auth-form{gap:15px}.reference-auth-field input{font-size:16px;min-height:45px}.reference-auth-field>label{font-size:13px}.reference-auth-password>button{top:4.5px}.reference-auth-error{font-size:13px}.reference-auth-intro{margin-bottom:22px}}
 @media(prefers-reduced-motion:reduce){.reference-auth-spin{animation:none}.reference-auth-field input{transition:none}}
+
+/* Keep account entry and language selection accessible together on narrow screens. */
+.reference-auth-toolbar{position:absolute;top:24px;left:32px;right:32px;display:flex;align-items:center;justify-content:space-between;gap:12px;z-index:2}.reference-auth-toolbar .reference-auth-back{position:static;min-width:0}.reference-auth-language{flex-shrink:0}.reference-auth-toolbar .reference-auth-back svg{flex-shrink:0}
+@media(max-width:575px){.reference-auth-toolbar{top:18px;left:24px;right:24px}.reference-auth-toolbar .reference-auth-back{font-size:14px;gap:6px}.reference-auth-screen{padding-top:94px}}
+@media(max-width:360px){.reference-auth-toolbar{left:16px;right:16px;gap:8px}.reference-auth-toolbar .reference-auth-back{font-size:13px}}
