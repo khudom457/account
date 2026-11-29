@@ -1,132 +1,81 @@
 "use client";
 
-import { useMemo, useState } from "react";
-import { Bell, X, LogIn, Sun, Moon, UserRound, LayoutDashboard, Search, CircleHelp, BookOpen, Monitor, MessageCircle, ShoppingCart, Check, CircleSlash, Code2, Layers, Download, Settings2, Wallet } from "lucide-react";
+import { ReactNode, useEffect, useRef, useState } from "react";
+import { X, LogIn, Sun, Moon, Monitor, Menu, UserRound, Check, Send } from "lucide-react";
 import type { Bootstrap, Product } from "../lib/store-types";
-import { money } from "../lib/store-types";
+import { originalAnnouncement, referenceAnnouncement, referenceProduct } from "../lib/reference-ui";
+import ReferenceToolDetail, { type ToolPlanSelection } from "./reference-tool-detail";
 import "../app/storefront.css";
 
-type Props = {
-  data: Bootstrap;
-  onBuy: (product: Product) => void;
-  onNavigate: (view: string) => void;
-  onDetails: (product: Product) => void;
-  dark: boolean;
-  onToggleTheme: () => void;
-};
+type Props = { data: Bootstrap; detail?: Product; onBuy: (product: Product, options?: ToolPlanSelection) => void; onNavigate: (view: string) => void; onDetails: (product: Product) => void; dark: boolean; onToggleTheme: () => void };
 
 export function StoreLogo({ name = "SOAHOEM.COM", compact = false }: { name?: string; compact?: boolean }) {
-  return <span className={`sf-logo ${compact ? "sf-logo-compact" : ""}`}><span className="sf-logo-mark"><img src="/assets/soahoem-logo.png" alt="" width="50" height="50" /></span><span>{name}</span></span>;
+  const [failed, setFailed] = useState(false);
+  return <span className={`sf-logo ${compact ? "sf-logo-compact" : ""}`}><img src={failed ? "/assets/soahoem-logo.png" : "https://soahoem.com/assets/img/soahoem.png"} alt="" onError={() => setFailed(true)} /><span>{name}</span></span>;
+}
+function ToolImage({ product }: { product: Product }) {
+  const [failed, setFailed] = useState(false);
+  useEffect(() => setFailed(false), [product.image]);
+  return product.image && !failed ? <img src={product.image} alt={product.name} loading="lazy" onError={() => setFailed(true)} /> : <span className="sf-image-unavailable"><Monitor size={30} /><span>រូបភាពមិនទាន់មាន</span></span>;
+}
+function BankImage() {
+  const [failed,setFailed] = useState(false);
+  return failed ? <span className="sf-bank-fallback">ABA<span>KHQR</span></span> : <img src="https://soahoem.com/assets/img/icons/aba-khqr.png" width="50" alt="ABA KHQR" onError={() => setFailed(true)} />;
+}
+function Facebook({ size = 22 }: { size?: number }) { return <svg width={size} height={size} viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 2C6.477 2 2 6.477 2 12c0 4.991 3.657 9.128 8.438 9.878v-6.987h-2.54V12h2.54V9.797c0-2.506 1.492-3.89 3.777-3.89 1.094 0 2.238.195 2.238.195v2.46h-1.26c-1.243 0-1.63.771-1.63 1.562V12h2.773l-.443 2.89h-2.33v6.988C18.343 21.128 22 16.991 22 12c0-5.523-4.477-10-10-10z" /></svg>; }
+function Instagram({ size = 23 }: { size?: number }) { return <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="5" /><circle cx="12" cy="12" r="4" /><circle cx="17.5" cy="6.5" r="1" fill="currentColor" stroke="none" /></svg>; }
+function Youtube({ size = 24 }: { size?: number }) { return <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true"><rect x="1.5" y="4.5" width="21" height="15" rx="4" /><path d="m10 9 5 3-5 3z" fill="currentColor" stroke="none" /></svg>; }
+function FacebookMark() { return <svg className="sf-facebook" xmlns="http://www.w3.org/2000/svg" width="22" height="22" fill="#1877F2" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2C6.477 2 2 6.477 2 12c0 4.991 3.657 9.128 8.438 9.878v-6.987h-2.54V12h2.54V9.797c0-2.506 1.492-3.89 3.777-3.89 1.094 0 2.238.195 2.238.195v2.46h-1.26c-1.243 0-1.63.771-1.63 1.562V12h2.773l-.443 2.89h-2.33v6.988C18.343 21.128 22 16.991 22 12c0-5.523-4.477-10-10-10z" /></svg>; }
+function External({ href, children, className }: { href: string; children: ReactNode; className?: string }) { return <a href={href} className={className} target="_blank" rel="noopener noreferrer">{children}</a>; }
+function HighlightLine({ text }: { text: string }) {
+  if (text.startsWith("Format:")) return <strong>{text}</strong>;
+  if (text.startsWith("⚠️ (សូម Check Live មុន Login)")) return <><strong>⚠️ </strong><External href="https://youtu.be/YK5R_f-9hQc"><strong>(សូម Check Live មុន Login)</strong></External>{text.slice("⚠️ (សូម Check Live មុន Login)".length).split(/(១០នាទី|Password|Disabled)/g).map((part,i) => /^(១០នាទី|Password|Disabled)$/.test(part) ? <strong key={i}>{part}</strong> : part)}</>;
+  if (text.startsWith("💜")) return <>{text.split(/(Password|Disabled)/g).map((part,i) => /^(Password|Disabled)$/.test(part) ? <strong key={i}>{part}</strong> : part)}</>;
+  return <>{text}</>;
 }
 
-function FacebookMark() {
-  return <span className="sf-facebook" aria-hidden="true">f</span>;
-}
-
-function ToolArtwork({ product, variant }: { product: Product; variant: number }) {
-  if (product.image && /^(https?:\/\/|\/)/.test(product.image)) {
-    return <div className="sf-tool-art sf-uploaded-art"><img src={product.image} alt={product.name} loading="lazy" /></div>;
-  }
-  return <div className={`sf-tool-art sf-art-${variant % 2}`} aria-hidden="true">
-    <span className="sf-art-grid" />
-    <div className="sf-tool-window">
-      <div className="sf-window-bar"><span /><span /><span /><b>SOAHOEM TOOLS</b></div>
-      <div className="sf-window-content">
-        <aside><i className="sf-mini-icon"><Layers size={12} /></i><i /><i /><i /><i /></aside>
-        <div className="sf-window-main">
-          <div className="sf-window-title"><span /> <Settings2 size={12} /></div>
-          <div className="sf-window-stats"><span /><span /><span /></div>
-          {[0,1,2].map(n => <div className="sf-window-row" key={n}><i /><span /><em>Ready</em></div>)}
-        </div>
-      </div>
-    </div>
-    <span className="sf-art-icon">{variant % 2 ? <Code2 size={27} /> : <Monitor size={27} />}</span>
-  </div>;
-}
-
-export default function Storefront({ data, onBuy, onNavigate, onDetails, dark, onToggleTheme }: Props) {
-  const [query, setQuery] = useState("");
-  const [region, setRegion] = useState("all");
-  const [stockOnly, setStockOnly] = useState(false);
-  const [hiddenNotices, setHiddenNotices] = useState<string[]>([]);
-  const allProducts = data.products.filter(p => p.active);
-  const accountProducts = useMemo(() => allProducts.filter(p => p.kind === "account" && (!query || `${p.name} ${p.region} ${p.description.join(" ")}`.toLowerCase().includes(query.toLowerCase())) && (region === "all" || p.region === region) && (!stockOnly || p.stock > 0)), [allProducts, query, region, stockOnly]);
-  const tools = allProducts.filter(p => p.kind === "tool");
-  const dismiss = (key: string) => setHiddenNotices(v => [...v,key]);
+export default function Storefront({ data, detail, onBuy, onNavigate, onDetails, dark, onToggleTheme }: Props) {
+  const [hidden, setHidden] = useState<string[]>([]);
+  const [themeMenu, setThemeMenu] = useState(false);
+  const [themeMode, setThemeMode] = useState<"light" | "dark" | "system">(dark ? "dark" : "light");
+  const [mobileMenu, setMobileMenu] = useState(false);
+  const themeRef = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const close = (event: MouseEvent) => { if (!themeRef.current?.contains(event.target as Node)) setThemeMenu(false); };
+    const escape = (event: KeyboardEvent) => { if (event.key === "Escape") { setThemeMenu(false); setMobileMenu(false); } };
+    document.addEventListener("mousedown", close); document.addEventListener("keydown", escape);
+    return () => { document.removeEventListener("mousedown", close); document.removeEventListener("keydown", escape); };
+  }, []);
+  useEffect(() => { if (themeMode !== "system") setThemeMode(dark ? "dark" : "light"); }, [dark]);
+  const selectTheme = (mode: "light" | "dark" | "system") => { const next = mode === "system" ? window.matchMedia("(prefers-color-scheme: dark)").matches : mode === "dark"; setThemeMode(mode); if (next !== dark) onToggleTheme(); setThemeMenu(false); };
+  const products = data.products.filter(p => p.active).map(referenceProduct);
+  const accounts = products.filter(p => p.kind === "account");
+  const tools = products.filter(p => p.kind === "tool");
   const name = data.settings.storeName || "SOAHOEM.COM";
-  const hasFilters = !!query || region !== "all" || stockOnly;
-  const resetFilters = () => { setQuery(""); setRegion("all"); setStockOnly(false); };
-  const tutorial = () => onNavigate("guide");
+  const announcement = !data.settings.announcement || data.settings.announcement === originalAnnouncement ? referenceAnnouncement : data.settings.announcement;
+  const dismiss = (id: string) => setHidden(v => [...v,id]);
+  const navigate = (view: string) => { setMobileMenu(false); onNavigate(view); };
 
   return <div className="sf-storefront">
-    <div className="sf-container">
-      <header className="sf-navbar">
-        <button className="sf-brand-button" aria-label="Store home" onClick={() => {resetFilters();onNavigate("store");}}><StoreLogo name={name} /></button>
-        <div className="sf-header-actions">
-          <span className="sf-demo-label">DEMO STORE</span>
-          <button className="sf-icon-button sf-theme-button" onClick={onToggleTheme} aria-label={dark ? "Use light theme" : "Use dark theme"} title={dark ? "Light theme" : "Dark theme"}>{dark ? <Sun size={21} /> : <Moon size={21} />}</button>
-          {data.user?.role === "admin" && <button className="sf-admin-link" onClick={() => onNavigate("admin")}><LayoutDashboard size={17} /><span>Admin</span></button>}
-          <button className="sf-button sf-header-login" onClick={() => onNavigate(data.user ? "dashboard" : "login")}>{data.user ? <UserRound size={17} /> : <LogIn size={17} />}<span>{data.user ? "My Account" : "Login/Register"}</span></button>
-        </div>
-      </header>
+    <header className="sf-navbar">
+      <div className="sf-navbar-brand"><button className="sf-mobile-toggle" aria-label="Toggle navigation" onClick={() => setMobileMenu(!mobileMenu)}><Menu size={24} /></button><button className="sf-brand-button" aria-label="Store home" onClick={() => navigate("store")}><StoreLogo name={name} /></button></div>
+      <div className="sf-header-actions"><div className="sf-theme-switcher" ref={themeRef}><button className="sf-icon-button" aria-label="Choose color theme" aria-haspopup="menu" aria-expanded={themeMenu} onClick={() => setThemeMenu(!themeMenu)}>{dark ? <Moon size={23} /> : <Sun size={23} />}</button>{themeMenu && <div className="sf-theme-menu" role="menu">{([['light','Light',Sun],['dark','Dark',Moon],['system','System',Monitor]] as const).map(([mode,label,Icon]) => <button role="menuitemradio" aria-checked={themeMode === mode} className={themeMode === mode ? "sf-selected" : ""} key={mode} onClick={() => selectTheme(mode)}><Icon size={18} />{label}{themeMode === mode && <Check size={15} />}</button>)}</div>}</div><button className="sf-button sf-header-login" onClick={() => navigate(data.user ? "dashboard" : "login")}>{data.user ? <UserRound size={19} /> : <LogIn size={19} />}<span>{data.user ? "My Account" : "Login/Register"}</span></button></div>
+    </header>
+    {mobileMenu && <div className="sf-mobile-overlay" onClick={() => setMobileMenu(false)}><nav className="sf-mobile-menu" onClick={event => event.stopPropagation()} aria-label="Store navigation"><button className="sf-mobile-close" onClick={() => setMobileMenu(false)} aria-label="Close navigation"><X size={24} /></button><StoreLogo name={name} compact /><button onClick={() => navigate("store")}>Price of Service</button><button onClick={() => navigate(data.user ? "dashboard" : "login")}>{data.user ? "My Account" : "Login/Register"}</button>{data.user?.role === "admin" && <button onClick={() => navigate("admin")}>Admin</button>}</nav></div>}
 
-      <main className="sf-main">
-        <section className="sf-announcements" aria-label="Store announcements">
-          {!hiddenNotices.includes("buy") && <div className="sf-notice">
-            <Bell className="sf-notice-icon" size={25} fill="currentColor" strokeWidth={1.5} />
-            <div className="sf-notice-body">
-              <h2>ចង់ដឹងពីរបៀបទិញ Facebook Account?</h2>
-              <button className="sf-video-heading" onClick={tutorial}>មើលការណែនាំ <span className="sf-video-symbol"><BookOpen size={23} /></span><span>របៀបទិញទំនិញ</span></button>
-              <p>{data.settings.announcement || "ជ្រើសរើសទំនិញដែលអ្នកចង់បាន បញ្ចូលចំនួន និងពិនិត្យតម្លៃសរុប មុនពេលបញ្ជាក់ការទិញ។ ទំនិញដែលបានទិញរួចនឹងមាននៅក្នុងគណនីរបស់អ្នក។"}</p>
-            </div>
-            <button className="sf-notice-close" onClick={() => dismiss("buy")} aria-label="Dismiss purchase guide"><X size={18} /></button>
-          </div>}
-          {!hiddenNotices.includes("guide") && <div className="sf-notice sf-sharing-notice">
-            <Bell className="sf-notice-icon" size={25} fill="currentColor" strokeWidth={1.5} />
-            <div className="sf-notice-body">
-              <h2>Sharing Method</h2>
-              <ul className="sf-guide-list">
-                <li><button onClick={tutorial}>ការណែនាំសម្រាប់អ្នកប្រើប្រាស់ថ្មី</button></li>
-                <li><button onClick={tutorial}><BookOpen size={15} />របៀបជ្រើសរើស និងទិញទំនិញ</button></li>
-                <li><button onClick={() => onNavigate("wallet")}><Wallet size={15} />របៀបបញ្ចូលទឹកប្រាក់ក្នុងគណនី</button></li>
-                <li><button onClick={() => onNavigate("orders")}><Download size={15} />មើល និងទាញយកទំនិញដែលបានទិញ</button></li>
-                <li><button onClick={() => onNavigate("support")}><MessageCircle size={15} />ទំនាក់ទំនងផ្នែកជំនួយ</button></li>
-              </ul>
-            </div>
-            <button className="sf-notice-close" onClick={() => dismiss("guide")} aria-label="Dismiss sharing guide"><X size={18} /></button>
-          </div>}
-        </section>
+    <main className="sf-container sf-main">
+      {detail ? <ReferenceToolDetail key={detail.id} product={referenceProduct(detail)} onBuy={onBuy} onBack={() => navigate("store")} /> : <>
+      <section className="sf-announcements" aria-label="Store announcements">
+        {!hidden.includes("purchase") && <div className="sf-notice"><span className="sf-bell" aria-hidden="true">🔔</span><div className="sf-notice-body"><strong>ចង់ដឹងពី របៀបទិញ Facebook Account?</strong><h2 className="sf-video-heading">ចុចមើលវីដេអូ 👉 <External href="https://www.youtube.com/shorts/Gas976U53FU">🎬របៀបទិញ Account Facebook</External></h2><p>{announcement}</p></div><button className="sf-notice-close" onClick={() => dismiss("purchase")} aria-label="Dismiss purchase announcement"><X size={17} /></button></div>}
+        {!hidden.includes("sharing") && <div className="sf-notice sf-sharing-notice"><span className="sf-bell" aria-hidden="true">🔔</span><div className="sf-notice-body"><strong>Sharing Method</strong><ul className="sf-guide-list"><li><External href="https://otp.soahoem.com/?page=guide">គន្លឹះការពារ Checkpoint Facebook</External></li><li><External href="https://youtu.be/EsxW4koJY-g">🎬</External><External href="https://youtu.be/YK5R_f-9hQc">Check មើលខូច Account Disabled.</External></li><li><External href="https://youtu.be/EsxW4koJY-g">🎬</External><External href="https://youtu.be/V_sOxFWiBsk">របៀប Login Facebook account</External></li><li><External href="https://youtu.be/NNoMFMzgo7o"><strong>🎬How to Get Code Sent From Facebook to Hotmail</strong></External></li><li><External href="https://otp.soahoem.com/">OTP.SOAHOEM.COM</External></li></ul></div><button className="sf-notice-close" onClick={() => dismiss("sharing")} aria-label="Dismiss sharing methods"><X size={17} /></button></div>}
+      </section>
 
-        <section className="sf-products-section" aria-labelledby="sf-products-title">
-          <div className="sf-catalog-toolbar">
-            <div className="sf-section-label"><h1 id="sf-products-title">Price of Service</h1><span>{allProducts.filter(p => p.kind === "account").length} products</span></div>
-            <div className="sf-catalog-controls">
-              <label className="sf-search"><Search size={17} /><input type="search" value={query} onChange={e => setQuery(e.target.value)} placeholder="Search products…" aria-label="Search products" /></label>
-              <select className="sf-select" value={region} onChange={e => setRegion(e.target.value)} aria-label="Filter by region"><option value="all">All regions</option><option value="KH">Cambodia</option><option value="USA">United States</option></select>
-              <label className="sf-stock-filter"><input type="checkbox" checked={stockOnly} onChange={e => setStockOnly(e.target.checked)} /><span>In stock</span></label>
-            </div>
-          </div>
-          <div className="sf-product-grid">
-            {accountProducts.map(product => <article className="sf-product-card" key={product.id}>
-              <h2><FacebookMark /><span>{product.name}</span></h2>
-              <div className="sf-product-price"><span className="sf-currency">$</span><strong>{(product.priceCents / 100).toFixed(2)}</strong><span className="sf-unit">/account</span><span className={`sf-stock ${product.stock > 0 ? "sf-stock-available" : "sf-stock-empty"}`}>{product.stock > 0 ? <><Check size={14} strokeWidth={3} /><span>In Stock {product.stock.toLocaleString()}</span></> : <><CircleSlash size={14} /><span>No Stock</span></>}</span></div>
-              <ul className="sf-product-features">{product.description.map((line,i) => <li key={`${product.id}-${i}`}>{line}</li>)}</ul>
-              <div className="sf-product-bottom"><button className="sf-button sf-buy-button" onClick={() => product.stock > 0 ? onBuy(product) : onNavigate("support")}>{product.stock > 0 ? <ShoppingCart size={17} /> : <MessageCircle size={17} />}<span>{product.stock > 0 ? "Buy Now" : "Contact Us"}</span></button></div>
-            </article>)}
-          </div>
-          {accountProducts.length === 0 && <div className="sf-empty"><Search size={32} /><h3>No matching products</h3><p>សាកល្បងពាក្យស្វែងរក ឬតំបន់ផ្សេងទៀត។</p><button className="sf-button" onClick={resetFilters}>Clear filters</button></div>}
-          {hasFilters && accountProducts.length > 0 && <div className="sf-filter-summary">Showing {accountProducts.length} {accountProducts.length === 1 ? "product" : "products"}<button onClick={resetFilters}>Clear filters</button></div>}
-        </section>
+      <section className="sf-product-grid" aria-label="Facebook account products">{accounts.map(product => <article className="sf-product-card" key={product.id}><h2 className="sf-account-title"><FacebookMark /><span>{product.name}</span></h2><div className="sf-product-body"><div className="sf-product-price"><span><span className="sf-currency">$</span> <span className="sf-amount">{(product.priceCents / 100).toFixed(2)}</span> <span className="sf-duration">/account</span></span><span className={`sf-stock ${product.stock ? "sf-in-stock" : "sf-no-stock"}`}>{product.stock > 0 ? `✅ In Stock ${product.stock}` : "🚫 No Stock"}</span></div><div className="sf-shorttext"><ul>{product.description.map((text,i) => <li key={i}><HighlightLine text={text} /></li>)}</ul></div><div className="sf-product-action"><button className="sf-button sf-full" onClick={() => product.stock > 0 ? onBuy(product) : navigate("support")}>{product.stock > 0 ? "Buy Now" : "Contact Us"}</button></div></div></article>)}</section>
 
-        {tools.length > 0 && <section className="sf-tools-section" aria-labelledby="sf-tools-title"><div className="sf-tools-heading"><h2 id="sf-tools-title"><Monitor size={23} />Tools</h2><span>Software & licenses</span></div><div className="sf-tools-grid">{tools.map((product,index) => <article className="sf-tool-card" key={product.id}>
-          <button className="sf-art-button" onClick={() => onDetails(product)} aria-label={`View ${product.name}`}><ToolArtwork product={product} variant={index} /></button>
-          <div className="sf-tool-copy"><h3>{product.name}</h3><p>{product.description[0] || "Software licenses with monthly and lifetime plans."}</p><div className="sf-tool-footer"><span><strong>{money(product.priceCents)}</strong><small> / month</small></span><button className="sf-button sf-tool-button" onClick={() => onDetails(product)}>View Details</button></div></div>
-        </article>)}</div></section>}
+      {tools.length > 0 && <section className="sf-tools-section" aria-labelledby="sf-tools-title"><h2 id="sf-tools-title">Tools</h2><div className="sf-tools-grid">{tools.map(product => <article className="sf-tool-card" key={product.id}><button className="sf-tool-image" onClick={() => onDetails(product)} aria-label={product.name}><ToolImage product={product} /></button><div className="sf-tool-body"><h3>{product.name}</h3><p>{product.description[0] || product.name}</p><button className="sf-button sf-full sf-small-button" onClick={() => onDetails(product)}>View Details</button></div></article>)}</div></section>}
+      </>}
+    </main>
 
-        <section className="sf-help-band"><div><span className="sf-help-icon"><CircleHelp size={23} /></span><div><h2>ត្រូវការជំនួយ?</h2><p>ទាក់ទងយើងសម្រាប់សំណួរអំពីទំនិញ និងការបញ្ជាទិញ។</p></div></div><button className="sf-outline-button" onClick={() => onNavigate("support")}><MessageCircle size={17} />Contact Support</button></section>
-      </main>
-
-      <footer className="sf-footer"><div className="sf-footer-main"><div><span className="sf-footer-brand">© {new Date().getFullYear()} {name.replace(/\.com$/i,"")}</span><p>ហាងទំនិញឌីជីថលរបស់អ្នក</p></div><div className="sf-footer-payments"><span>We accept Cambodia Bank:</span><div><b className="sf-aba-logo">ABA<span>′</span></b><b className="sf-khqr-logo">KHQR</b><span className="sf-payment-note">Setup required</span></div></div><button className="sf-footer-contact" onClick={() => onNavigate("support")} aria-label="Contact support"><MessageCircle size={20} /></button></div><div className="sf-demo-disclosure"><span className="sf-demo-label">DEMO</span><span>ទិន្នន័យគំរូ និងប្រាក់សាកល្បង។ ការទិញនៅទីនេះមិនគិតប្រាក់ពិតទេ។</span></div></footer>
-    </div>
+    <footer className="sf-footer"><div className="sf-container sf-footer-main"><div className="sf-copyright">© {new Date().getFullYear()} <span>{name === "SOAHOEM.COM" ? "SOAHOEM" : name}</span></div><div className="sf-footer-payments"><strong>We accepted Cambodia Bank:</strong><BankImage /></div><div className="sf-social-links"><External href="https://www.facebook.com/soahoemkh/" className="sf-social-facebook"><Facebook size={22} /><span>Facebook</span></External><External href="https://www.tiktok.com/@soahoemkh" className="sf-social-tiktok"><svg viewBox="0 0 24 24" width="23" height="23" aria-hidden="true"><path fill="currentColor" d="M16.6 2c.3 2.7 1.8 4.3 4.4 4.5v3.1a8.3 8.3 0 0 1-4.4-1.3v7.4A6.3 6.3 0 1 1 11 9.4v3.2a3 3 0 1 0 2.3 2.9V2z" /></svg><span>TikTok</span></External><External href="https://t.me/soahoemmmo"><Send size={23} fill="currentColor" /><span>Telegram</span></External><External href="https://t.me/toolbrohoem"><Youtube size={24} /><span>Tools channel</span></External><External href="https://www.instagram.com/brohoem/"><Instagram size={23} /><span>Instagram</span></External></div></div><div className="sf-container sf-demo-disclosure"><span>គេហទំព័រគំរូ · Demo credit និងទិន្នន័យសាកល្បង · មិនមានការទូទាត់ប្រាក់ពិត{data.settings.notice && !data.settings.notice.startsWith("នេះជាហាងសាកល្បង។") && <small>{data.settings.notice}</small>}</span><div>{data.user?.role === "admin" && <button onClick={() => navigate("admin")}>Admin</button>}<button onClick={() => navigate("guide")}>មគ្គុទ្ទេសក៍</button></div></div></footer>
   </div>;
 }

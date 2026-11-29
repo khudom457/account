@@ -1,0 +1,23 @@
+
+.modal-backdrop:has(.reference-purchase){align-items:flex-start;padding-top:28px;backdrop-filter:none;background:rgba(47,43,61,.4)}
+.modal.reference-purchase{width:500px;max-width:calc(100vw - 32px);border-radius:6px;box-shadow:0 4px 18px rgba(47,43,61,.16);font-family:Arial,'Noto Sans Khmer',sans-serif}
+.reference-purchase .modal-heading{padding:24px 24px 12px;border-bottom:0;gap:16px}
+.reference-purchase .modal-heading h2{font:500 20px/1.4 Arial,'Noto Sans Khmer',sans-serif}
+.reference-purchase .modal-heading .icon-btn{height:28px;width:28px;min-width:28px;background:transparent}
+.reference-purchase .modal-body{padding:12px 24px 20px}
+.reference-purchase .action-form{gap:16px}
+.reference-purchase .field{margin:0}
+.reference-purchase .field-label{font-size:13px;line-height:1.5;font-weight:400;margin:0 0 4px}
+.reference-purchase input{height:38px;min-height:38px;padding:7px 13px;border-radius:6px;font-size:15px;line-height:1.5}
+.reference-purchase input[readonly]{background:var(--surface-soft);color:var(--text)}
+.reference-quantity small{display:block;font-size:13px;color:var(--muted);margin-top:3px}
+.reference-purchase-total{font-size:14px;font-weight:600;margin-top:-1px}
+.reference-purchase-total strong{color:#28a745}
+.reference-purchase-actions{display:flex;justify-content:flex-end;gap:10px;margin-top:14px}
+.reference-purchase-actions button{min-height:38px;border-radius:6px;padding:7px 18px;font-size:15px;line-height:1.4;display:inline-flex;align-items:center;justify-content:center;gap:8px}
+.reference-cancel{background:var(--surface-soft);color:var(--text);border:1px solid transparent}
+.reference-register{border:1px solid #28a745;background:transparent;color:#228c5a}
+.reference-confirm{border:0;background:linear-gradient(135deg,#696cff,#5356ff);color:white;border-radius:50rem!important}
+.reference-purchase-actions button:disabled{opacity:.55;cursor:not-allowed}
+.reference-purchase-note{margin:0;text-align:right;color:var(--muted);font-size:11px;line-height:1.5}
+@media(max-width:575px){.modal-backdrop:has(.reference-purchase){padding-top:12px}.reference-purchase .modal-heading{padding:20px 20px 10px}.reference-purchase .modal-body{padding:10px 20px 18px}}

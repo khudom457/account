@@ -1,4 +1,4 @@
-# SOAHOEM Store — implementation handover
+# SOAHOEM Store — version 2 implementation handover
 
 ## សេចក្ដីណែនាំ
 
@@ -8,11 +8,12 @@
 
 ## Scope and implemented features
 
-The public layout follows the visible reference storefront: Khmer/English copy, announcement panels, product cards, price and stock states, quantity confirmation, tool details and license selection, and login/registration entry screens. The internal workflows are a new implementation, not the original site's source code or a verified replica of its private pages.
+Version 2 follows the visible reference storefront more closely: Khmer/English copy, the original-style navigation, announcement panels, product cards, price and stock states, quantity confirmation, tool details and license selection, footer links, and centered login/registration cards. The storefront search/filter toolbar from version 1 has been removed. The internal workflows are a new implementation, not the original site's source code or a verified replica of its private pages.
 
 | Area | Included |
 | --- | --- |
-| Storefront | Product search and filtering, account/tool catalog, monthly/lifetime selection, quantity and total calculation, responsive layout, light/dark theme. |
+| Storefront | Account/tool catalog, monthly/lifetime selection, quantity and total calculation, dismissible announcements, reference tutorial/footer links, responsive layout, and light/dark theme selection. No storefront search/filter toolbar. |
+| Login/register presentation | Reference-style sample forms with password visibility controls and local confirmation matching. These forms preview the interface; the separate ChatGPT link opens the persistent account flow. |
 | Customer | Dashboard, demo wallet and transaction history, purchases, order detail and TXT delivery download, searchable orders and CSV export, top-up requests, profile display-name editing, support tickets. |
 | Administrator | Product creation/editing/archiving, demo inventory import, order/customer views, top-up approval or rejection, support replies, and store/settings editing. |
 | Persistent backend | Cloudflare D1 tables for users, products, inventory, orders, wallet transactions, top-ups, tickets and settings. Authenticated changes persist across reloads. |
@@ -22,7 +23,11 @@ No external Facebook account creation, engagement automation, OTP extraction, or
 
 ## Authentication and first administrator
 
-The hosted application uses **Sites “Continue with ChatGPT” authentication**. It does not reproduce the reference site's email/password backend. `/login` and `/register` are branded entry screens for the same supported identity flow. The app uses the Sites-provided stable user identity to associate saved records; it never asks for a ChatGPT password.
+The persistent hosted application uses **Sites “Continue with ChatGPT” authentication**. It does not reproduce the reference site's email/password backend. The app uses the Sites-provided stable user identity to associate saved records; it never asks for a ChatGPT password.
+
+In version 2, `/login` and `/register` visually reproduce the reference's email/password forms. They are explicitly **UI previews**, with a visible disclosure below the card asking for sample details. The primary **Login** or **Create Account** action prevents normal form submission. Registration checks the two sample passwords for a local match, then clears the form. Sample names, email addresses and passwords are not saved, sent to the server, or passed to the demo state. Password controls have no `name` attributes, the forms request autocomplete off, and password values are not held in application state.
+
+For a visitor without an existing app identity, submitting a valid sample form opens the isolated in-memory demonstration. If an app identity is already present, the action opens that account's dashboard. Neither action authenticates the submitted sample credentials or creates an email/password account. The real **“Continue with ChatGPT for your saved account”** link is outside the card and uses top-level navigation; an existing app identity instead sees **“Open your existing account.”**
 
 **Keep the Site owner-private until the owner has signed in and the administrator account has been initialized.** The first authenticated visitor to the private Site claims the durable owner record and receives the admin role. Later visitors become customers. The owner identity is not editable through app inputs, and server-side role checks guard every admin mutation. Opening `/admin` or using the browser demonstration does not grant server-side admin access. Do not broaden the Site audience before completing this initialization.
 
@@ -32,7 +37,7 @@ New authenticated users receive **2,500 demo cents ($25)** once. The seeded cata
 
 ### Browser-only demonstration
 
-Choose **“Explore customer & admin demo”** on the account entry screen. This creates a fictional administrator with $25 demo credit in browser memory, allowing both customer and admin workflows to be explored without signing in.
+Open **Login/Register**, enter sample details, and select **Login**; alternatively use **Create New Account** and complete the sample registration form with matching sample passwords. For a visitor without an existing app identity, this clears the form and creates a fictional administrator with $25 demo credit in browser memory, allowing both customer and admin workflows to be explored. The submitted sample values are not used as the fictional identity. The version 1 **“Explore customer & admin demo”** button is no longer part of the reference-style card.
 
 - The preview ribbon identifies this mode.
 - All preview purchases, balances, tickets, catalog edits and approvals are held in memory.
@@ -44,7 +49,13 @@ The theme preference alone is retained in local browser storage.
 
 ### Authenticated application
 
-Choose **“Continue with ChatGPT”** to use the D1-backed application. Customer records and permitted admin changes are saved durably. These saved records are still **demonstration transactions**: persistence does not make balances real money or constitute payment confirmation.
+Choose **“Continue with ChatGPT for your saved account”** below the login/registration card to use the D1-backed application. Customer records and permitted admin changes are saved durably. These saved records are still **demonstration transactions**: persistence does not make balances real money or constitute payment confirmation.
+
+## Reference assets and presentation limits
+
+Some version 2 homepage assets are loaded from their original public URLs because downloading those files into the project was denied in the build environment. The homepage logo falls back to the bundled `/assets/soahoem-logo.png`, the ABA/KHQR graphic falls back to a text treatment, and tool images fall back to an unavailable-image placeholder. The login/register cards use the bundled logo directly. Original asset availability and browser access can therefore affect the final visual match; the original source assets are not all packaged locally.
+
+Tutorial and social links on the storefront lead to the public reference destinations. They are external links, not newly implemented account tools or channels owned by this project. The original private customer and administrator pages remain unseen; their design cannot be claimed as an exact match without authorized reference material.
 
 ## Payments and remaining work
 
@@ -58,7 +69,13 @@ Before any separately scoped live commerce deployment, the owner must supply the
 - **Database:** Cloudflare D1 (`DB` binding), Drizzle schema and checked-in SQL migrations.
 - `components/storefront.tsx`: public storefront layout.
 - `components/store-app.tsx`: customer/admin screens and client interactions.
-- `app/storefront.css`: storefront and account workspace styling.
+- `components/reference-auth.tsx`: reference-style sample login/register forms and separate persistent sign-in entry.
+- `components/reference-tool-detail.tsx`: public tool details, license-period selection and calculated totals; entry routes are `/product/details/1` and `/product/details/2`.
+- `app/storefront.css`: public storefront styling.
+- `app/reference-auth.css`: reference-style login/register card styling.
+- `app/reference-tool-detail.css` and `app/reference-purchase.css`: tool details and purchase confirmation styling.
+- `app/globals.css`: shared controls and customer/admin workspace styling.
+- `lib/reference-ui.ts`: presentation data used to match the public reference.
 - `app/api/store/route.ts`: bootstrap and mutation HTTP endpoint.
 - `lib/store-server.ts`: authenticated business operations, seeding and role checks.
 - `lib/store-queries.ts`: transactional order/top-up SQL.
@@ -104,13 +121,15 @@ Apply later pending migration files in order, substituting their paths. Do not r
 
 ## Verification and limits
 
+**Version 2 browser verification** covered the revised storefront, login/register cards, account purchase confirmation and dedicated tool detail page. All four external reference images (homepage logo, two tool images and bank image) loaded successfully in the browser during review. At a 390px frame size, the storefront, login and tool detail pages had no horizontal document overflow. Selecting three monthly periods carried the expected **$36.00** total into confirmation; choosing Lifetime carried **$250.00**. Submitting fictional sample values on the local login preview opened the in-memory demo dashboard, and exiting returned to the public storefront. These checks do not establish an exact visual match to unseen private source pages, and no real credentials or payment were used.
+
 **Eight SQLite tests passed** against the checked-in migration and the actual mutation SQL. They cover exact stock reservation/debit, duplicate request idempotency, insufficient funds/stock, stale pricing, single-credit approval, rejected top-ups, rollback on failure and concurrent buyers competing for the last item.
 
 ```sh
 python3 scripts/verification/check-store.py
 ```
 
-Browser verification exercised the in-memory front end: a purchase of **3 × $0.25** reduced the initial **$25.00** balance to **$24.25**; approving a **$10.00** demo top-up increased it to **$34.25**. TXT download, dark mode and catalog search were also checked. Those checks verify the demonstrated UI flow, not a live banking integration or a hosted authenticated session.
+**Historical version 1 browser verification** exercised the in-memory front end: a purchase of **3 × $0.25** reduced the initial **$25.00** balance to **$24.25**; approving a **$10.00** demo top-up increased it to **$34.25**. TXT download and dark mode were also checked. Catalog search was checked in version 1 only; that storefront feature has been removed in version 2. These historical checks verify the demonstrated version 1 UI flow, not a live banking integration, a hosted authenticated session, or a new verification of the version 2 auth-card presentation.
 
 A local HTTP integration smoke script is included:
 
