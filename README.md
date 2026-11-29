@@ -1,8 +1,8 @@
-# SOAHOEM Store — version 3 implementation handover
+# SOAHOEM Store — version 4 customer access handover
 
 ## សេចក្ដីណែនាំ
 
-កំណែទី៣ នេះបង្កើតរូបរាងហាងតាមទំព័រសាធារណៈ និងទំព័រគណនីអតិថិជនរបស់ **soahoem.com** ដែលបានចូលពិនិត្យដោយមានសិទ្ធិ។ ទំព័រដែលបានពិនិត្យរួមមាន Home, Deposit, Gmail OTP, Order History ទាំងបីផ្ទាំង, My Profile និង API។ មិនបានចូលមើល Admin ឬទទួលបាន source code របស់គេហទំព័រដើមទេ ដូច្នេះផ្នែក Admin និងប្រព័ន្ធខាងក្រោយនៅក្នុងគម្រោងនេះជាការអនុវត្តដែលបង្កើតថ្មី។
+កំណែទី៤ នេះបង្កើតរូបរាងហាងតាមទំព័រសាធារណៈ និងទំព័រគណនីអតិថិជនរបស់ **soahoem.com** ដែលបានចូលពិនិត្យដោយមានសិទ្ធិ។ ទំព័រដែលបានពិនិត្យរួមមាន Home, Deposit, Gmail OTP, Order History ទាំងបីផ្ទាំង, My Profile និង API។ មិនបានចូលមើល Admin ឬទទួលបាន source code របស់គេហទំព័រដើមទេ ដូច្នេះផ្នែក Admin និងប្រព័ន្ធខាងក្រោយនៅក្នុងគម្រោងនេះជាការអនុវត្តដែលបង្កើតថ្មី។
 
 ប្រព័ន្ធនេះសម្រាប់សាកល្បង៖ គណនីទទួលបានសមតុល្យគំរូ **$25** ហើយទំនិញដែលប្រគល់ជូនមានតែទិន្នន័យ **DEMO-NOT-REAL**។ ការទិញ ការបញ្ចូលសមតុល្យ និងការអនុម័តទាំងអស់មិនមែនជាប្រតិបត្តិការប្រាក់ពិតទេ។ ការភ្ជាប់ ABA/KHQR និងការផ្គូផ្គងផ្នែក Admin ឬដំណាក់កាលដែលមិនទាន់បានឃើញ ត្រូវការការកំណត់បន្ថែម និងឯកសារ ឬរូបភាពយោងពីម្ចាស់គម្រោង។
 
@@ -15,7 +15,7 @@ The presentation follows those observed layouts, while the backend is this proje
 | Area | Included |
 | --- | --- |
 | Storefront | Account/tool catalog, monthly/lifetime selection, quantity and total calculation, dismissible announcements, reference tutorial/footer links, responsive layout, and light/dark theme selection. No storefront search/filter toolbar. |
-| Login/register presentation | Reference-style sample forms with password visibility controls and local confirmation matching. These forms preview the interface; the separate ChatGPT link opens the persistent account flow. |
+| Customer entry | Dedicated `/register` and `/login` pages with Khmer instructions, a primary Sites/ChatGPT account action, and an isolated customer-only demo. The public header has separate account-creation and sign-in links. No sample password form or local password storage. |
 | Customer | Catalog home with top navigation; reference-style Deposit, three-tab Order History and Profile screens; demo purchases, order detail/TXT delivery, deposit requests/history and display-name editing. Support remains available through the app. |
 | Mail and API presentation | Gmail OTP service/history UI and API documentation layout. The mail service and external API-key authentication are not connected; the displayed API key is an explicit demo placeholder. |
 | Administrator | Custom dashboard, product creation/editing/archiving, demo inventory import, order/customer views, top-up approval or rejection, support replies, and store/settings editing. This is not a reproduction of the unseen source Admin interface. |
@@ -40,35 +40,29 @@ The inspected desktop customer content spans approximately **1,092px**. Order Hi
 The version 3 tool-detail reference specification is a **two-thirds image/description column and one-third purchase column**, with vertically arranged Monthly and Lifetime plans. No plan is selected initially. Monthly duration choices are **1, 2, 3, 6 and 12 months**. The public routes remain `/product/details/1` and `/product/details/2`. Prices, totals and delivery in this implementation still use demo inventory and credit.
 
 
-## Authentication and first administrator
+## Customer registration, sign-in and access
 
-The persistent hosted application uses **Sites “Continue with ChatGPT” authentication**. It does not reproduce the reference site's email/password backend. The app uses the Sites-provided stable user identity to associate saved records; it never asks for a ChatGPT password.
+Version 4 makes the customer entry explicit. `/register` is the customer account-creation link and `/login` is the returning-customer link. Both use the existing **Sites “Continue with ChatGPT”** identity flow through a normal top-level anchor, returning to `/home`. The first successful authenticated visit creates the store account in D1, and later visits reopen the same account. No separate email/password system is implemented; the former sample credential forms have been replaced to avoid implying that they created saved accounts.
 
-As introduced in version 2, `/login` and `/register` visually reproduce the reference's email/password forms. They are explicitly **UI previews**, with a visible disclosure below the card asking for sample details. The primary **Login** or **Create Account** action prevents normal form submission. Registration checks the two sample passwords for a local match, then clears the form. Sample names, email addresses and passwords are not saved, sent to the server, or passed to the demo state. Password controls have no `name` attributes, the forms request autocomplete off, and password values are not held in application state.
+The homepage and account-entry pages are intended to be public for customer testing. Account records and administrative operations remain authenticated and authorized on the server. Public access does not grant access to customer orders, balances or the Admin panel.
 
-For a visitor without an existing app identity, submitting a valid sample form opens the isolated in-memory demonstration. If an app identity is already present, the action opens that account's catalog home. Neither action authenticates the submitted sample credentials or creates an email/password account. The real **“Continue with ChatGPT for your saved account”** link is outside the card and uses top-level navigation; an existing app identity instead sees **“Open your existing account.”**
+### Administrator binding
 
-**Keep the Site owner-private until the owner has signed in and the administrator account has been initialized.** The first authenticated visitor to the private Site claims the durable owner record and receives the admin role. Later visitors become customers. The owner identity is not editable through app inputs, and server-side role checks guard every admin mutation. Opening `/admin` or using the browser demonstration does not grant server-side admin access. Do not broaden the Site audience before completing this initialization.
+Before enabling public access, the deployed database was inspected. It already contained the initialized owner binding and its matching administrator record. Version 4 removes the automatic first-visitor ownership claim: `ensureUser` never writes `owner_user_id`. The existing bound owner keeps administrator access, and new visitors become customers. A missing owner binding also creates customers only; an uninitialized database cannot grant Admin to its first public visitor. Do not restore first-visitor claiming on a public deployment.
 
-New authenticated users receive **2,500 demo cents ($25)** once. The seeded catalog contains demo inventory only. The backend accepts inventory lines beginning with `DEMO-` and enforces demonstration mode; changing a visible settings field cannot enable live payments.
+### Saved customer account
 
-## Two ways to explore
+Select **បង្កើតគណនី** or **ចូលគណនី**, then continue through ChatGPT. This Site uses the platform-provided stable visitor identity for stored records. It never collects a Gmail or ChatGPT password. New authenticated customers receive **2,500 demo cents ($25)** once. Purchases, profiles and permitted requests are stored in D1, but the balance and inventory remain demonstrations rather than real money or account credentials.
 
-### Browser-only demonstration
+### Customer-only browser demonstration
 
-Open **Login/Register**, enter sample details, and select **Login**; alternatively use **Create New Account** and complete the sample registration form with matching sample passwords. For a visitor without an existing app identity, this clears the form and creates a fictional administrator with $25 demo credit in browser memory, allowing the catalog-based customer journey and separate Admin workflows to be explored. The submitted sample values are not used as the fictional identity. The version 1 **“Explore customer & admin demo”** button is no longer part of the reference-style card.
+Select **សាកល្បងជាអតិថិជន** from the registration or login page, or open `/home?preview=1`. This enters an isolated **Demo Customer** with $25 fictional credit. It does not create a saved account and cannot access Admin functions. It copies active catalog presentation only and clears all original personal records and administrator data.
 
-- The preview ribbon identifies this mode.
-- All preview purchases, balances, tickets, catalog edits and approvals are held in memory.
-- Reloading resets those changes; leaving the demo returns to server data.
-- Preview inventory input is not used to deliver real credentials. Delivery remains `DEMO-NOT-REAL` placeholders.
-- This mode does not create an account on soahoem.com and does not change the hosted database.
-
-The theme preference alone is retained in local browser storage.
-
-### Authenticated application
-
-Choose **“Continue with ChatGPT for your saved account”** below the login/registration card to use the D1-backed application. Customer records and permitted admin changes are saved durably. These saved records are still **demonstration transactions**: persistence does not make balances real money or constitute payment confirmation.
+- Demo purchases, profile edits and deposit requests remain in browser memory; reloading resets them.
+- The customer preview never grants the administrator role or lets the customer approve top-ups.
+- Demo delivery contains only `DEMO-NOT-REAL` placeholders.
+- Exiting the preview restores the server account, if signed in, or the public storefront.
+- The theme preference alone is retained in local browser storage.
 
 ## Reference assets and presentation limits
 
@@ -91,7 +85,7 @@ Before any separately scoped live commerce deployment, the owner must supply the
 - `components/reference-account-forms.tsx`: observed Deposit and Profile presentation, demo deposit requests and saved display-name updates.
 - `components/reference-history.tsx`: three-tab order history and unconnected Gmail OTP interface.
 - `components/reference-api.tsx`: reference-style documentation for this app's session-authenticated `/api/store` endpoint, with explicit demo-key and OTP limitations.
-- `components/reference-auth.tsx`: reference-style sample login/register forms and separate persistent sign-in entry.
+- `components/reference-auth.tsx`: customer registration/sign-in entry, persistent ChatGPT action and isolated customer demo.
 - `components/reference-tool-detail.tsx`: public tool details, license-period selection and calculated totals; entry routes are `/product/details/1` and `/product/details/2`.
 - `app/storefront.css`: public storefront styling.
 - `app/reference-auth.css`: reference-style login/register card styling.
@@ -144,6 +138,10 @@ Apply later pending migration files in order, substituting their paths. Do not r
 
 ## Verification and limits
 
+**Version 4 local verification passed:** registration/login links and the primary top-level ChatGPT destination were inspected. The new demo opens as Demo Customer with $25, exposes no Admin button, completes a $0.25 sample purchase with a $24.75 remaining balance, and exits back to the public entry. A manually entered Admin route denies the customer and exposes no product editor. The registration page and anonymous header fit a 390px frame without horizontal document overflow.
+
+Focused executable checks passed for missing/present owner binding, newcomer customer roles, preservation of the existing owner account, one-time welcome credit, fresh preview data, rejected administrator actions, customer purchases, tool stock and idempotent requests. TypeScript validation passed. The publication workflow runs the production build. A new third-party customer's complete hosted ChatGPT authentication flow was not performed by the agent; the native platform owns that identity flow.
+
 **Version 3 integrated preview and focused database checks passed on 29 November 2026.** The browser review covered the customer catalog and horizontal navigation, the account dropdown, Deposit, Profile, all three Order History tabs, Gmail OTP, API documentation and the revised tool detail page.
 
 - A **$10.00** demo deposit created one Pending history entry without changing the **$25.00** balance. Profile editing saved the fictional display name; password controls remained disabled.
@@ -172,7 +170,7 @@ A local HTTP integration smoke script is included:
 node scripts/verification/api-smoke.mjs http://127.0.0.1:4173
 ```
 
-That script is restricted to a plain HTTP localhost origin, uses synthetic local identities, and writes sample records to the local database. Use a fresh local database for its first-owner assertions. **Its execution was blocked by access to the executor's preview endpoint, so it has not been counted as a passing HTTP integration test.** Hosted authenticated API behavior still needs an owner-session check after publication.
+That script is restricted to a plain HTTP localhost origin, uses synthetic local identities, and writes sample records to the local database. Use a fresh local database and explicitly insert the local-only fixture `owner_user_id = qa-local-owner` into `store_settings` before running. The test cannot claim ownership by visiting first. Never apply this synthetic fixture to a hosted database. **Its execution was blocked by access to the executor's preview endpoint, so it has not been counted as a passing HTTP integration test.** Hosted authenticated API behavior still needs an owner-session check after publication.
 
 ## Reference pages
 

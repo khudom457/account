@@ -1,7 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState, type FormEvent } from "react";
-import { Eye, EyeOff } from "lucide-react";
+import { CheckCircle2, LogIn, Store, UserRound } from "lucide-react";
 import type { Bootstrap } from "@/lib/store-types";
 import "@/app/reference-auth.css";
 
@@ -12,89 +11,28 @@ type ReferenceAuthCardProps = {
   explore: () => void;
 };
 
-/** Visual preview only. Authentication remains exclusively owned by the Sites sign-in flow. */
 export default function ReferenceAuthCard({ data, view, navigate, explore }: ReferenceAuthCardProps) {
   const register = view === "register";
-  const formRef = useRef<HTMLFormElement>(null);
-  const passwordRef = useRef<HTMLInputElement>(null);
-  const confirmRef = useRef<HTMLInputElement>(null);
-  const [showPassword, setShowPassword] = useState(false);
-  const [showConfirm, setShowConfirm] = useState(false);
-  const [error, setError] = useState("");
-
-  useEffect(() => {
-    formRef.current?.reset();
-    setShowPassword(false);
-    setShowConfirm(false);
-    setError("");
-  }, [register]);
-
-  const submitPreview = (event: FormEvent<HTMLFormElement>) => {
-    event.preventDefault();
-    setError("");
-    if (register && passwordRef.current?.value !== confirmRef.current?.value) {
-      setError("Passwords do not match. Please confirm your sample password.");
-      confirmRef.current?.focus();
-      return;
-    }
-    // Clear the DOM inputs without collecting or transmitting their contents.
-    event.currentTarget.reset();
-    setShowPassword(false);
-    setShowConfirm(false);
-    if (data.user) navigate("dashboard");
-    else explore();
-  };
-
+  const title = register ? "បង្កើតគណនីអតិថិជន" : "ចូលគណនី";
   return <main className="reference-auth-screen">
+    <a className="reference-auth-back" href="/" target="_top"><Store size={17} />ត្រឡប់ទៅហាង</a>
     <div className="reference-auth-layout">
       <div className="reference-auth-decoration reference-auth-decoration-top" aria-hidden="true" />
       <div className="reference-auth-decoration reference-auth-decoration-bottom" aria-hidden="true" />
-      <section className="reference-auth-card" aria-label={register ? "Registration preview" : "Login preview"}>
-        <button type="button" className="reference-auth-brand" onClick={() => navigate("store")} aria-label="SOAHOEM storefront">
-          <img src="/assets/soahoem-logo.png" width={40} height={40} alt="" />
-          <span>SOAHOEM</span>
-        </button>
-        <p className="reference-auth-intro">Join our platform and start using the services</p>
-        <form ref={formRef} className="reference-auth-form" autoComplete="off" onSubmit={submitPreview} aria-describedby="reference-auth-preview-note">
-          {register && <div className="reference-auth-field">
-            <label htmlFor="reference-auth-name">Name</label>
-            <input id="reference-auth-name" type="text" placeholder="Enter your name" autoComplete="off" autoFocus required maxLength={100} />
-          </div>}
-          <div className="reference-auth-field">
-            <label htmlFor="reference-auth-email">Email</label>
-            <input id="reference-auth-email" type="email" placeholder="Enter your email" autoComplete="off" autoFocus={!register} required maxLength={200} />
-          </div>
-          <div className="reference-auth-field">
-            <label htmlFor="reference-auth-password">Password</label>
-            <div className="reference-auth-password-wrap">
-              <input ref={passwordRef} id="reference-auth-password" type={showPassword ? "text" : "password"} placeholder="············" autoComplete="off" required maxLength={200} />
-              <button type="button" className="reference-auth-eye" onClick={() => setShowPassword(value => !value)} aria-label={showPassword ? "Hide sample password" : "Show sample password"} aria-pressed={showPassword}>
-                {showPassword ? <Eye size={20} strokeWidth={1.7} /> : <EyeOff size={20} strokeWidth={1.7} />}
-              </button>
-            </div>
-          </div>
-          {register && <div className="reference-auth-field">
-            <label htmlFor="reference-auth-confirm">Confirm Password</label>
-            <div className="reference-auth-password-wrap">
-              <input ref={confirmRef} id="reference-auth-confirm" type={showConfirm ? "text" : "password"} placeholder="············" autoComplete="off" required maxLength={200} aria-invalid={!!error} aria-describedby={error ? "reference-auth-error" : undefined} />
-              <button type="button" className="reference-auth-eye" onClick={() => setShowConfirm(value => !value)} aria-label={showConfirm ? "Hide sample password confirmation" : "Show sample password confirmation"} aria-pressed={showConfirm}>
-                {showConfirm ? <Eye size={20} strokeWidth={1.7} /> : <EyeOff size={20} strokeWidth={1.7} />}
-              </button>
-            </div>
-          </div>}
-          {error && <p id="reference-auth-error" className="reference-auth-error" role="alert">{error}</p>}
-          <button type="submit" className="reference-auth-primary">{register ? "Create Account" : "Login"}</button>
-        </form>
-        <button type="button" className={`reference-auth-secondary ${register ? "reference-auth-already" : "reference-auth-register"}`} onClick={() => navigate(register ? "login" : "register")}>
-          {register ? "Have Already" : "Create New Account"}
-        </button>
+      <section className="reference-auth-card" aria-labelledby="reference-auth-title">
+        <a className="reference-auth-brand" href="/" target="_top" aria-label="SOAHOEM storefront"><img src="/assets/soahoem-logo.png" width={40} height={40} alt="" /><span>{data.settings.storeName === "SOAHOEM.COM" ? "SOAHOEM" : data.settings.storeName || "SOAHOEM"}</span></a>
+        <h1 id="reference-auth-title">{title}</h1>
+        <p className="reference-auth-intro">ចូលតាម ChatGPT ដើម្បីបង្កើតគណនីអតិថិជនដែលរក្សាទុក និងមើលប្រវត្តិការបញ្ជាទិញរបស់អ្នកនៅហាងនេះ។</p>
+        {data.user ? <>
+          <div className="reference-auth-signed-in"><CheckCircle2 size={19} /><div><strong>{data.user.name}</strong><span>{data.user.email}</span></div></div>
+          <button type="button" className="reference-auth-primary" onClick={() => navigate("profile")}><UserRound size={18} />បើកគណនីរបស់ខ្ញុំ</button>
+        </> : <a className="reference-auth-primary" href="/signin-with-chatgpt?return_to=%2Fhome" target="_top"><LogIn size={18} />{register ? "បង្កើតគណនីតាម ChatGPT" : "ចូលតាម ChatGPT"}</a>}
+        <p className="reference-auth-saved-note">ChatGPT ផ្ដល់អត្តសញ្ញាណគណនីរបស់អ្នក។ មិនចាំបាច់បញ្ចូល Password នៅទំព័រនេះទេ។</p>
+        <div className="reference-auth-divider"><span>ឬសាកល្បងមុន</span></div>
+        <button type="button" className="reference-auth-secondary" onClick={explore}>សាកល្បងជាអតិថិជន</button>
+        <p className="reference-auth-preview-note">ការសាកល្បងប្រើទិន្នន័យបណ្ដោះអាសន្ន ហើយចាប់ផ្ដើមឡើងវិញពេល Refresh ទំព័រ។ គណនីដែលចូលតាម ChatGPT ត្រូវបានរក្សាទុក។</p>
+        <div className="reference-auth-switch"><span>{register ? "មានគណនីរួចហើយ?" : "មិនទាន់មានគណនី?"}</span><a href={register ? "/login" : "/register"} target="_top">{register ? "ចូលគណនី" : "បង្កើតគណនី"}</a></div>
       </section>
-      <div className="reference-auth-disclosure">
-        <p id="reference-auth-preview-note">UI preview · ប្រើព័ត៌មានគំរូប៉ុណ្ណោះ។<br />Sample passwords are never sent or saved.</p>
-        {data.user
-          ? <button type="button" onClick={() => navigate("dashboard")}>Open your existing account</button>
-          : <a href="/signin-with-chatgpt?return_to=%2Fdashboard" target="_top">Continue with ChatGPT for your saved account</a>}
-      </div>
     </div>
   </main>;
 }

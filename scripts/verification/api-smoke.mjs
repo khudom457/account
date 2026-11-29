@@ -37,10 +37,10 @@ await post(owner,{action:'profile.save',name:'Blocked origin'},403,{'Origin':'ht
 pass('Unauthenticated and cross-origin mutations are blocked');
 
 const admin=await get(owner);const before=await get(customer);
-assert.equal(admin.user.role,'admin','Local owner should be the initial authenticated preview visitor');
+assert.equal(admin.user.role,'admin','Prepare the fresh local-only owner_user_id=qa-local-owner fixture before running; public visitors never claim ownership automatically.');
 assert.equal(before.user.role,'customer');assert.equal(before.admin,undefined);
 await post(customer,{action:'admin.product.archive',productId:'kh-01'},403);
-pass('First local identity is admin; second is customer and cannot administer');
+pass('Configured local owner is admin; a new customer cannot administer');
 
 const product=before.products.find(p=>p.id==='kh-01');
 assert.ok(product && product.stock>=3);

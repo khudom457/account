@@ -84,9 +84,8 @@ async function readSettings(): Promise<StoreSettings> {
 async function ensureUser(identity: ChatGPTUser): Promise<StoreUser> {
   const db = database();
   const at = now();
-  // This bootstrap occurs behind the owner-private Site gate. The owner ID, once claimed, never changes from app inputs.
+  // Registration never claims ownership. Only the existing durable owner binding may grant a new profile admin access.
   await db.batch([
-    db.prepare("INSERT OR IGNORE INTO store_settings(key,value) VALUES('owner_user_id',?)").bind(identity.userId),
     db.prepare("INSERT OR IGNORE INTO store_users(id,name,email,role,balance_cents,created_at) SELECT ?,?,?,CASE WHEN (SELECT value FROM store_settings WHERE key='owner_user_id')=? THEN 'admin' ELSE 'customer' END,2500,?").bind(identity.userId,identity.displayName.slice(0,100),identity.email,identity.userId,at),
     db.prepare("UPDATE store_users SET email=? WHERE id=?").bind(identity.email,identity.userId),
     db.prepare("INSERT OR IGNORE INTO store_transactions(id,user_id,type,amount_cents,description,created_at) VALUES(?,?,'welcome',2500,'Welcome demo credit — not real money',?)").bind(`welcome_${identity.userId}`,identity.userId,at),

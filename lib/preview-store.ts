@@ -25,36 +25,37 @@ function synchronizeUser(data: Bootstrap): void {
 }
 
 function requireAdmin(data: Bootstrap): void {
-  if (!data.user || data.user.role !== "admin" || !data.admin) throw new Error("The preview administrator is required for this action.");
+  if (!data.user || data.user.role !== "admin" || !data.admin) throw new Error("Administrator actions are unavailable in the customer preview.");
 }
 
 /** Creates an isolated browser-only demonstration. No server identity is retained. */
 export function makePreview(data: Bootstrap): Bootstrap {
   const user: StoreUser = {
-    id: "preview-owner",
-    name: "Demo Admin",
+    id: "preview-customer",
+    name: "Demo Customer",
     email: "demo@example.test",
-    role: "admin",
+    role: "customer",
     balanceCents: 2500,
     createdAt: now(),
   };
   return {
-    products: copy(data.products),
+    products: copy(data.products.filter(product => product.active)),
     settings: { ...copy(data.settings), demoMode: true },
     user,
     orders: [],
     topups: [],
     transactions: [{ id: "preview-welcome", type: "credit", amountCents: 2500, description: "Preview credit · demonstration only, no real money", createdAt: user.createdAt }],
     tickets: [],
-    admin: { users: [{ ...user }], orders: [], topups: [], tickets: [] },
   };
 }
 
 /** Applies the storefront action contract to memory only; it never calls a server. */
 export function applyPreview(source: Bootstrap, input: any): { data: Bootstrap; result?: any } {
-  if (!source.user || source.user.id !== "preview-owner") throw new Error("Start the demonstration preview before making changes.");
+  if (!source.user || source.user.id !== "preview-customer" || source.user.role !== "customer") throw new Error("Start the customer preview before making changes.");
   if (!input || typeof input.action !== "string") throw new Error("Choose a valid preview action.");
+  if (input.action.startsWith("admin.")) throw new Error("Administrator actions are unavailable in the customer preview.");
   const data = copy(source);
+  delete data.admin;
   const user = data.user!;
   data.settings.demoMode = true;
   let result: unknown;
@@ -91,7 +92,7 @@ export function applyPreview(source: Bootstrap, input: any): { data: Bootstrap; 
         throw new Error(`Only ${product.stock} items remain in preview stock.`);
       }
       const totalCents = integer(unitPriceCents * quantity, "Order total", 0);
-      if (user.balanceCents < totalCents) throw new Error("Insufficient preview balance. Submit a demo top-up and approve it in Admin.");
+      if (user.balanceCents < totalCents) throw new Error("Insufficient demo balance. Try a smaller order or start a new customer preview for fresh demo credit.");
       const orderId = identifier("order");
       const order: PreviewOrder = {
         id: orderId,
@@ -112,7 +113,6 @@ export function applyPreview(source: Bootstrap, input: any): { data: Bootstrap; 
       user.balanceCents -= totalCents;
       product.stock -= quantity;
       data.orders.unshift(order);
-      data.admin?.orders.unshift(copy(order));
       data.transactions.unshift({ id: identifier("transaction"), type: "purchase", amountCents: -totalCents, description: `Preview purchase · ${product.name} × ${quantity}`, createdAt: order.createdAt });
       synchronizeUser(data);
       result = order;
@@ -125,7 +125,6 @@ export function applyPreview(source: Bootstrap, input: any): { data: Bootstrap; 
       if (data.topups.some(item => item.reference.toLowerCase() === reference.toLowerCase())) throw new Error("This payment reference has already been submitted in the preview.");
       const topup: Topup = { id: identifier("topup"), userId: user.id, userName: user.name, email: user.email, amountCents, reference, status: "pending", note: "Preview only · no real payment has been received", createdAt: now() };
       data.topups.unshift(topup);
-      data.admin?.topups.unshift(copy(topup));
       result = topup;
       break;
     }
@@ -133,7 +132,6 @@ export function applyPreview(source: Bootstrap, input: any): { data: Bootstrap; 
     case "ticket.create": {
       const ticket: Ticket = { id: identifier("ticket"), userId: user.id, userName: user.name, subject: text(input.subject, "Subject", 140, 3), message: text(input.message, "Message", 5000, 3), status: "open", reply: "", createdAt: now() };
       data.tickets.unshift(ticket);
-      data.admin?.tickets.unshift(copy(ticket));
       result = ticket;
       break;
     }
