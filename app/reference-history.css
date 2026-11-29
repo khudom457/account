@@ -1,0 +1,97 @@
+.reference-order-history,
+.reference-gmail-otp {
+  --rh-surface: var(--surface, #fff);
+  --rh-text: var(--text, #5d596c);
+  --rh-muted: var(--muted, #8a879a);
+  --rh-border: var(--line, #dbdade);
+  --rh-purple: #7367f0;
+  width: 100%;
+  max-width: 1092px;
+  margin: 0 auto;
+  padding-top: 0;
+  font-family: 'Public Sans', 'Noto Sans Khmer', sans-serif;
+  font-size: 15px;
+  line-height: 1.47;
+  color: var(--rh-text);
+}
+.reference-order-history *,
+.reference-gmail-otp * { box-sizing: border-box; }
+.reference-history-tabs { display: flex; align-items: stretch; height: 38px; gap: 0; overflow-x: auto; scrollbar-width: thin; }
+.reference-history-tabs button { flex: 0 0 auto; margin: 0; padding: 7px 20px 8px; border: 0; border-bottom: 2px solid transparent; border-radius: 0; background: transparent; color: var(--rh-text); font: inherit; font-size: 15px; line-height: 21px; white-space: nowrap; }
+.reference-history-tabs button.is-selected { color: var(--rh-purple); border-bottom-color: var(--rh-purple); }
+.reference-history-tabs button:hover { color: var(--rh-purple); }
+.reference-history-tabs button:focus-visible { outline-offset: -3px; }
+.reference-history-content { padding: 40px 24px 24px; }
+.reference-history-card { padding: 24px; background: var(--rh-surface); border-radius: 6px; box-shadow: 0 2px 6px rgb(47 43 61 / 14%); }
+.reference-history-card h1 { margin: 0 0 30px; color: var(--rh-text); font-size: 18px; font-weight: 500; line-height: 22px; }
+.reference-history-table-scroll { width: 100%; overflow-x: auto; overscroll-behavior-x: contain; scrollbar-width: thin; }
+.reference-history-table { width: 100%; min-width: 800px; margin: 0; border-collapse: collapse; border-spacing: 0; color: var(--rh-text); font-size: 15px; text-align: left; }
+.reference-history-table th { padding: 15px 18px; font-size: 13px; font-weight: 600; line-height: 20px; letter-spacing: .4px; text-transform: uppercase; white-space: nowrap; }
+.reference-purchase-history-table thead { background: #2f3349; color: #fff; }
+.reference-purchase-history-table th { height: 51px; color: #fff; }
+.reference-history-table td { height: 48px; padding: 12px 18px; border-bottom: 1px solid var(--rh-border); font-size: 15px; line-height: 23px; vertical-align: middle; }
+.reference-history-table td.reference-history-empty { height: 48px; padding: 12px 18px; text-align: center; color: var(--rh-text); }
+.reference-license-table { min-width: 640px; }
+.reference-license-table thead { background: transparent; color: var(--rh-text); }
+.reference-license-table th { border-bottom: 1px solid var(--rh-border); }
+.reference-license-table th:first-child { width: 36%; }
+.reference-history-nowrap { white-space: nowrap; }
+.reference-history-id { display: block; max-width: 155px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; padding: 0; border: 0; background: transparent; color: var(--rh-purple) !important; font: inherit; text-align: left; }
+.reference-history-row-action { display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-height: 30px; padding: 5px 10px; border: 0; border-radius: 4px; background: #efedfd; color: var(--rh-purple) !important; font-family: inherit; font-size: 13px; line-height: 20px; white-space: nowrap; }
+.reference-history-row-action:hover { background: #e5e1fc; }
+.reference-history-text-action { padding: 0; border: 0; background: transparent; color: var(--rh-purple) !important; font: inherit; white-space: nowrap; }
+.reference-history-text-action:hover { text-decoration: underline; }
+.reference-history-status { display: inline-flex; align-items: center; min-height: 25px; padding: 3px 7px; border-radius: 4px; background: #e8f8ef; color: #28a745; font-size: 12px; line-height: 19px; }
+.reference-history-status.status-pending { background: #fff2d6; color: #a57315; }
+.reference-history-status.status-cancelled { background: #fce8ec; color: #cf425d; }
+
+.reference-gmail-otp h1.reference-otp-page-title { margin: 0 0 20px; font-size: 18px; font-weight: 500; line-height: 28px; color: var(--rh-text); }
+.reference-otp-service-card { width: 350px; max-width: 100%; height: 196px; padding: 24px; display: flex; flex-direction: column; background: var(--rh-surface); border-radius: 6px; box-shadow: 0 2px 6px rgb(47 43 61 / 14%); }
+.reference-otp-service-heading { display: flex; align-items: flex-start; gap: 12px; }
+.reference-otp-service-icon { display: grid; flex: 0 0 40px; width: 40px; height: 40px; place-items: center; border-radius: 6px; background: #eeeafb; color: var(--rh-purple); }
+.reference-otp-service-heading h2 { margin: 0; font-size: 18px; font-weight: 500; line-height: 24px; color: var(--rh-text); }
+.reference-otp-service-heading h2 span { display: block; }
+.reference-otp-service-description { margin: 8px 0 0; font-size: 13px; font-weight: 400; line-height: 19px; color: var(--rh-muted); }
+.reference-otp-service-bottom { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-top: auto; font-size: 15px; line-height: 22px; }
+.reference-otp-service-bottom button,
+.reference-otp-dialog-actions button { min-height: 38px; padding: 8px 17px; border: 0; border-radius: 6px; background: var(--rh-purple, #7367f0); box-shadow: 0 2px 4px rgb(115 103 240 / 24%); color: #fff !important; font-family: inherit; font-size: 14px; font-weight: 500; line-height: 22px; white-space: nowrap; }
+.reference-otp-service-bottom button:hover,
+.reference-otp-dialog-actions button:hover { background: #6659e8; }
+.reference-otp-history-card { min-height: 206px; margin-top: 23px; padding: 24px; border-radius: 6px; background: var(--rh-surface); box-shadow: 0 2px 6px rgb(47 43 61 / 14%); }
+.reference-otp-history-heading { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 12px; margin-bottom: 20px; }
+.reference-otp-history-heading h2 { margin: 0; color: var(--rh-text); font-size: 18px; font-weight: 500; line-height: 24px; }
+.reference-otp-history-heading > span { color: var(--rh-muted); font-size: 13px; line-height: 20px; }
+.reference-otp-table { width: 100%; min-width: 800px; margin: 0; border: 1px solid var(--rh-border); border-collapse: collapse; color: var(--rh-text); text-align: left; }
+.reference-otp-table th { height: 44px; padding: 12px 16px; border: 1px solid var(--rh-border); background: transparent; color: var(--rh-text); font-size: 12px; font-weight: 600; line-height: 19px; letter-spacing: .35px; text-transform: uppercase; white-space: nowrap; }
+.reference-otp-table td { height: 48px; padding: 12px 16px; border: 1px solid var(--rh-border); text-align: center; font-size: 15px; line-height: 23px; }
+.reference-otp-disclosure { margin: 13px 0 24px; color: var(--rh-muted); font-size: 12px; line-height: 20px; }
+.reference-otp-dialog { width: min(510px, calc(100vw - 32px)); max-height: calc(100dvh - 48px); margin: auto; padding: 0; border: 0; border-radius: 8px; background: var(--rh-surface, #fff); color: var(--rh-text, #5d596c); box-shadow: 0 16px 70px rgb(24 20 45 / 24%); font-family: 'Public Sans', 'Noto Sans Khmer', sans-serif; }
+.reference-otp-dialog::backdrop { background: rgb(25 24 37 / 45%); }
+.reference-otp-dialog-content { padding: 24px; }
+.reference-otp-dialog-heading { display: flex; align-items: flex-start; justify-content: space-between; gap: 16px; margin-bottom: 18px; }
+.reference-otp-dialog-heading h2 { margin: 0; color: inherit; font-size: 18px; font-weight: 500; line-height: 26px; }
+.reference-otp-dialog-heading button { display: grid; flex: 0 0 28px; width: 28px; height: 28px; place-items: center; padding: 0; border: 0; border-radius: 4px; background: transparent; color: inherit; }
+.reference-otp-dialog-heading button:hover { background: #7367f010; }
+.reference-otp-dialog-content > p { margin: 0 0 14px; font-size: 14px; line-height: 23px; }
+.reference-otp-dialog-content > p.reference-otp-dialog-khmer { color: var(--rh-muted, #8a879a); font-size: 13px; line-height: 24px; }
+.reference-otp-dialog-actions { display: flex; justify-content: flex-end; margin-top: 22px; }
+[data-theme='dark'] .reference-history-row-action { background: #40395b; }
+[data-theme='dark'] .reference-otp-service-icon { background: #42395f; }
+
+@media (max-width: 767px) {
+  .reference-order-history,
+  .reference-gmail-otp { padding-top: 0; }
+  .reference-history-tabs button { padding-inline: 14px; }
+  .reference-history-content { padding: 28px 0 20px; }
+  .reference-history-card,
+  .reference-otp-history-card { padding: 20px; }
+  .reference-history-card h1 { margin-bottom: 24px; }
+  .reference-otp-history-heading > span { font-size: 12px; }
+}
+@media (max-width: 400px) {
+  .reference-history-tabs button { padding-inline: 11px; font-size: 14px; }
+  .reference-otp-service-card { padding: 20px; }
+  .reference-history-card,
+  .reference-otp-history-card { padding: 18px; }
+  .reference-otp-dialog-content { padding: 20px; }
+}

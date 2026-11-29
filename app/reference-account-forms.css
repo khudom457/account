@@ -1,0 +1,123 @@
+.reference-account-forms {
+  --raf-surface: #fff;
+  --raf-text: #5d596c;
+  --raf-heading: #444050;
+  --raf-muted: #8d899b;
+  --raf-line: #dbdade;
+  --raf-primary: #7367f0;
+  --raf-subtle: #f6f5f8;
+  color: var(--raf-text);
+  font-family: 'Public Sans', 'Noto Sans Khmer', sans-serif;
+  font-size: 15px;
+  line-height: 1.5;
+}
+.reference-account-forms *, .reference-account-forms *::before, .reference-account-forms *::after { box-sizing: border-box; }
+.reference-account-forms input, .reference-account-forms button { font-family: inherit; }
+.reference-account-forms h2 { margin: 0; color: var(--raf-heading); font-family: inherit; font-size: 18px; line-height: 22px; font-weight: 500; }
+.reference-account-forms h3 { font-family: inherit; color: var(--raf-heading); font-weight: 500; }
+.reference-deposit { width: 100%; max-width: 1092px; margin: 0 auto; }
+.raf-deposit-panel { display: grid; grid-template-columns: 7fr 5fr; gap: 24px; min-height: 330px; padding: 16px; border-radius: 6px; background: var(--raf-surface); box-shadow: 0 2px 6px rgb(47 43 61 / 10%); }
+.raf-deposit-form { min-width: 0; margin: 0; }
+.raf-deposit-form>h2 { margin-bottom: 12px; }
+.raf-deposit-controls { width: 66.6667%; max-width: 398px; min-width: 280px; }
+.raf-label { display: block; margin: 0 0 4px; color: var(--raf-text); font-size: 13px; line-height: 19px; font-weight: 400; }
+.raf-required { color: #ea5455; }
+.reference-account-forms .raf-input { display: block; width: 100%; min-width: 0; height: 38px; margin: 0; padding: 7px 13px; border: 1px solid var(--raf-line); border-radius: 6px; outline: 0; background: var(--raf-surface); color: var(--raf-text); font: inherit; font-size: 15px; line-height: 22px; box-shadow: none; transition: border-color .15s, box-shadow .15s; }
+.reference-account-forms .raf-input::placeholder { color: #aaa6b4; opacity: 1; }
+.reference-account-forms .raf-input:hover:not(:disabled) { border-color: #aaa6b4; }
+.reference-account-forms .raf-input:focus { outline: 0; border-color: var(--raf-primary); box-shadow: 0 0 0 1px var(--raf-primary); }
+.reference-account-forms .raf-input:disabled { cursor: not-allowed; }
+.raf-method-title { margin: 16px 0 8px; font-size: 18px; line-height: 22px; }
+.raf-payment-method { display: flex; align-items: center; gap: 12px; min-height: 64px; padding: 10px 12px; border: 2px solid var(--raf-primary); border-radius: 6px; }
+.raf-bank-image { display: block; width: 40px; height: 40px; flex: 0 0 40px; object-fit: contain; }
+.raf-bank-fallback { display: flex; flex: 0 0 40px; flex-direction: column; align-items: center; justify-content: center; width: 40px; height: 40px; border-radius: 5px; color: #fff; background: #006a7b; font-size: 14px; line-height: 1.15; font-weight: 700; }
+.raf-bank-fallback>span { font-size: 9px; letter-spacing: 1px; }
+.raf-payment-method>div { min-width: 0; }
+.raf-payment-method strong { display: block; font-size: 13px; line-height: 19px; font-weight: 400; }
+.raf-payment-method>div>span { display: block; color: var(--raf-muted); font-size: 12px; line-height: 18px; }
+.raf-pay-row { display: flex; flex-wrap: wrap; align-items: center; gap: 7px 10px; margin-top: 12px; }
+.reference-account-forms .raf-primary { display: inline-flex; align-items: center; justify-content: center; gap: 7px; min-height: 38px; margin: 0; padding: 7px 16px; border: 1px solid transparent; border-radius: 6px; background: var(--raf-primary); color: #fff !important; font-family: inherit; font-size: 15px; line-height: 22px; font-weight: 400; box-shadow: 0 2px 6px rgb(115 103 240 / 30%); transition: background .15s, box-shadow .15s; }
+.reference-account-forms .raf-primary:hover:not(:disabled) { background: #685dd8; box-shadow: 0 3px 8px rgb(115 103 240 / 35%); }
+.reference-account-forms .raf-primary:disabled { opacity: .6; cursor: not-allowed; }
+.raf-pay-row>small { color: var(--raf-muted); font-size: 11px; line-height: 17px; }
+.raf-important-notice { min-width: 0; margin-top: 16px; border: 0; border-radius: 6px; background: var(--raf-surface); box-shadow: 0 2px 6px rgb(47 43 61 / 12%); overflow: hidden; align-self: start; }
+.raf-important-notice>h3 { margin: 0; padding: 4px 12px; background: #ff9f43; color: #444050; font-size: 15px; line-height: 22px; font-weight: 600; }
+.raf-notice-content { padding: 10px 14px 12px; }
+.raf-notice-content ul { margin: 0; padding-left: 20px; color: var(--raf-text); font-family: 'Noto Sans Khmer', 'Public Sans', sans-serif; font-size: 13px; line-height: 1.6; }
+.raf-notice-content li { margin-bottom: 5px; padding-left: 1px; }
+.raf-notice-content li:last-child { margin-bottom: 0; }
+.raf-contact-support { margin-top: 12px; padding-top: 11px; border-top: 1px solid var(--raf-line); }
+.raf-contact-support>strong { color: #28a66c; font-size: 15px; line-height: 22px; font-weight: 500; }
+.raf-contact-support .raf-contact-links { display: block; margin-top: 4px; }
+.raf-contact-links p { display: flex; align-items: center; gap: 5px; margin: 0; font-size: 14px; line-height: 27px; }
+.raf-contact-links svg { flex: 0 0 20px; color: #249cd7; }
+.raf-contact-support a { color: #7367f0; }
+.raf-contact-support a:hover { opacity: .75; }
+.raf-deposit-history { margin-top: 24px; padding: 24px; border-radius: 6px; background: var(--raf-surface); box-shadow: 0 2px 6px rgb(47 43 61 / 10%); }
+.raf-history-heading { display: flex; justify-content: space-between; align-items: center; gap: 16px; margin-bottom: 24px; }
+.raf-history-heading>span { color: var(--raf-text); font-size: 15px; line-height: 22px; }
+.raf-table-scroll { overflow-x: auto; border: 1px solid var(--raf-line); border-radius: 0; }
+.raf-table-scroll table { width: 100%; border-collapse: collapse; text-align: left; font-size: 14px; line-height: 21px; }
+.raf-table-scroll th { padding: 16px 18px; border-bottom: 1px solid var(--raf-line); color: var(--raf-heading); font-size: 13px; line-height: 18px; letter-spacing: 0; font-weight: 500; white-space: nowrap; }
+.raf-table-scroll td { padding: 14px 16px; border-bottom: 1px solid var(--raf-line); vertical-align: middle; color: var(--raf-text); }
+.raf-table-scroll tbody tr:last-child td { border-bottom: 0; }
+.raf-table-scroll .raf-empty { padding: 18px; text-align: center; font-size: 15px; line-height: 22px; }
+.raf-remark { max-width: 280px; overflow-wrap: anywhere; }
+.raf-remark>span { display: block; min-width: 140px; }
+.raf-date { white-space: nowrap; }
+.raf-status { display: inline-block; padding: 3px 8px; border-radius: 4px; font-size: 12px; line-height: 18px; font-weight: 500; }
+.raf-status-pending { color: #c78719; background: #fff0d8; }
+.raf-status-approved { color: #279369; background: #e1f4eb; }
+.raf-status-rejected { color: #d64d57; background: #ffe5e7; }
+.raf-feedback { margin: 10px 0 0; font-size: 13px; line-height: 1.6; }
+.raf-feedback-error { color: #c84654; }
+.raf-feedback-success { color: #22855b; }
+.reference-profile { width: 441px; max-width: 100%; margin: 16px auto 0; }
+.raf-profile-card { width: 100%; background: var(--raf-surface); border-radius: 6px; box-shadow: 0 2px 6px rgb(47 43 61 / 12%); }
+.raf-profile-card>header { padding: 24px; text-align: center; }
+.raf-profile-card>header>h2 { line-height: 28px; }
+.raf-profile-body { padding: 0 24px 24px; }
+.raf-profile-body .raf-label { line-height: 20px; }
+.reference-account-forms .raf-profile-body>hr { margin: 16px 0; border: 0; border-top: 1px solid var(--raf-line); height: 0; }
+.raf-profile-body>h3 { margin: 0 0 16px; font-size: 15px; line-height: 18px; font-weight: 500; }
+.raf-profile-new-password { margin-bottom: 12px; }
+.raf-profile-confirm-password { margin-bottom: 12px; }
+.reference-account-forms .raf-disabled-password { background: var(--raf-subtle); color: var(--raf-muted); }
+.raf-profile-submit { width: 100%; }
+.raf-profile-note { margin: 16px 0 0; color: var(--raf-muted); font-size: 12px; line-height: 1.7; text-align: center; }
+.raf-profile-feedback { text-align: center; }
+.raf-spin { animation: raf-spin .8s linear infinite; }
+@keyframes raf-spin { to { transform: rotate(360deg); } }
+[data-theme='dark'] .reference-account-forms { --raf-surface: #2f3349; --raf-text: #d0cde4; --raf-heading: #e0ddef; --raf-muted: #aaa7bc; --raf-line: #52556c; --raf-subtle: #36394f; }
+[data-theme='dark'] .raf-important-notice { border-color: #685039; background: #3e3540; }
+[data-theme='dark'] .raf-important-notice>h3 { background: #514033; color: #ffbf76; }
+[data-theme='dark'] .raf-contact-support { border-color: #64525a; }
+[data-theme='dark'] .raf-contact-support>strong { color: #8cddb8; }
+[data-theme='dark'] .raf-feedback-error { color: #ffabb4; }
+[data-theme='dark'] .raf-feedback-success { color: #91d5b4; }
+[data-theme='dark'] .raf-status-pending { color: #f5c87d; background: #574735; }
+[data-theme='dark'] .raf-status-approved { color: #8cddb8; background: #2d5146; }
+[data-theme='dark'] .raf-status-rejected { color: #ffabb4; background: #5a3946; }
+@media(max-width: 991.98px) {
+  .raf-deposit-panel { grid-template-columns: 1fr 1fr; gap: 20px; }
+  .raf-deposit-controls { width: 100%; max-width: none; min-width: 0; }
+  .raf-pay-row { align-items: flex-start; flex-direction: column; gap: 8px; }
+}
+@media(max-width: 767.98px) {
+  .raf-deposit-panel { grid-template-columns: 1fr; gap: 24px; padding: 20px; }
+  .raf-deposit-controls { width: 100%; }
+  .raf-pay-row { flex-direction: row; align-items: center; gap: 10px; }
+  .raf-important-notice { width: 100%; }
+  .raf-deposit-history { padding: 20px; }
+  .raf-history-heading { align-items: flex-start; flex-wrap: wrap; gap: 8px; margin-bottom: 20px; }
+  .raf-table-scroll table { min-width: 680px; }
+  .reference-profile { margin-top: 16px; }
+}
+@media(max-width: 380px) {
+  .raf-deposit-panel, .raf-deposit-history { padding: 16px; }
+  .raf-payment-method { padding: 10px; gap: 10px; }
+  .raf-payment-method strong { font-size: 12px; }
+  .raf-profile-card>header { padding: 20px; }
+  .raf-profile-body { padding: 0 20px 20px; }
+}
+@media(prefers-reduced-motion: reduce) { .reference-account-forms *, .reference-account-forms *::before, .reference-account-forms *::after { transition: none !important; animation: none !important; } }

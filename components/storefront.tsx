@@ -1,13 +1,13 @@
 "use client";
 
 import { ReactNode, useEffect, useRef, useState } from "react";
-import { X, LogIn, Sun, Moon, Monitor, Menu, UserRound, Check, Send } from "lucide-react";
-import type { Bootstrap, Product } from "../lib/store-types";
+import { X, LogIn, Sun, Moon, Monitor, Menu, UserRound, Check, Send, CreditCard, ShoppingBag, LogOut } from "lucide-react";
+import { money, type Bootstrap, type Product } from "../lib/store-types";
 import { originalAnnouncement, referenceAnnouncement, referenceProduct } from "../lib/reference-ui";
 import ReferenceToolDetail, { type ToolPlanSelection } from "./reference-tool-detail";
 import "../app/storefront.css";
 
-type Props = { data: Bootstrap; detail?: Product; onBuy: (product: Product, options?: ToolPlanSelection) => void; onNavigate: (view: string) => void; onDetails: (product: Product) => void; dark: boolean; onToggleTheme: () => void };
+type Props = { data: Bootstrap; detail?: Product; children?: ReactNode; activeView?: string; onLogout?: () => void | Promise<void>; onBuy: (product: Product, options?: ToolPlanSelection) => void; onNavigate: (view: string) => void; onDetails: (product: Product) => void; dark: boolean; onToggleTheme: () => void };
 
 export function StoreLogo({ name = "SOAHOEM.COM", compact = false }: { name?: string; compact?: boolean }) {
   const [failed, setFailed] = useState(false);
@@ -34,15 +34,17 @@ function HighlightLine({ text }: { text: string }) {
   return <>{text}</>;
 }
 
-export default function Storefront({ data, detail, onBuy, onNavigate, onDetails, dark, onToggleTheme }: Props) {
+export default function Storefront({ data, detail, children, activeView, onLogout, onBuy, onNavigate, onDetails, dark, onToggleTheme }: Props) {
   const [hidden, setHidden] = useState<string[]>([]);
   const [themeMenu, setThemeMenu] = useState(false);
   const [themeMode, setThemeMode] = useState<"light" | "dark" | "system">(dark ? "dark" : "light");
   const [mobileMenu, setMobileMenu] = useState(false);
+  const [userMenu, setUserMenu] = useState(false);
+  const userMenuRef = useRef<HTMLDivElement>(null);
   const themeRef = useRef<HTMLDivElement>(null);
   useEffect(() => {
-    const close = (event: MouseEvent) => { if (!themeRef.current?.contains(event.target as Node)) setThemeMenu(false); };
-    const escape = (event: KeyboardEvent) => { if (event.key === "Escape") { setThemeMenu(false); setMobileMenu(false); } };
+    const close = (event: MouseEvent) => { if (!themeRef.current?.contains(event.target as Node)) setThemeMenu(false); if (!userMenuRef.current?.contains(event.target as Node)) setUserMenu(false); };
+    const escape = (event: KeyboardEvent) => { if (event.key === "Escape") { setThemeMenu(false); setMobileMenu(false); setUserMenu(false); } };
     document.addEventListener("mousedown", close); document.addEventListener("keydown", escape);
     return () => { document.removeEventListener("mousedown", close); document.removeEventListener("keydown", escape); };
   }, []);
@@ -54,17 +56,25 @@ export default function Storefront({ data, detail, onBuy, onNavigate, onDetails,
   const name = data.settings.storeName || "SOAHOEM.COM";
   const announcement = !data.settings.announcement || data.settings.announcement === originalAnnouncement ? referenceAnnouncement : data.settings.announcement;
   const dismiss = (id: string) => setHidden(v => [...v,id]);
-  const navigate = (view: string) => { setMobileMenu(false); onNavigate(view); };
+  const navigate = (view: string) => { setMobileMenu(false); setUserMenu(false); setThemeMenu(false); onNavigate(view); };
+  const hasInterior = children !== undefined && children !== null;
+  const customerNav = [["wallet", "Deposit"], ["gmail-otp", "Gmail OTP"], ["orders", "Order History"], ["api", "API"]] as const;
+  const logout = () => { setUserMenu(false); setMobileMenu(false); void onLogout?.(); };
 
-  return <div className="sf-storefront">
-    <header className="sf-navbar">
+  return <div className={`sf-storefront ${hasInterior ? "sf-with-interior" : ""}`}>
+    <header className={`sf-navbar ${data.user ? "sf-authenticated" : ""}`}>
       <div className="sf-navbar-brand"><button className="sf-mobile-toggle" aria-label="Toggle navigation" onClick={() => setMobileMenu(!mobileMenu)}><Menu size={24} /></button><button className="sf-brand-button" aria-label="Store home" onClick={() => navigate("store")}><StoreLogo name={name} /></button></div>
-      <div className="sf-header-actions"><div className="sf-theme-switcher" ref={themeRef}><button className="sf-icon-button" aria-label="Choose color theme" aria-haspopup="menu" aria-expanded={themeMenu} onClick={() => setThemeMenu(!themeMenu)}>{dark ? <Moon size={23} /> : <Sun size={23} />}</button>{themeMenu && <div className="sf-theme-menu" role="menu">{([['light','Light',Sun],['dark','Dark',Moon],['system','System',Monitor]] as const).map(([mode,label,Icon]) => <button role="menuitemradio" aria-checked={themeMode === mode} className={themeMode === mode ? "sf-selected" : ""} key={mode} onClick={() => selectTheme(mode)}><Icon size={18} />{label}{themeMode === mode && <Check size={15} />}</button>)}</div>}</div><button className="sf-button sf-header-login" onClick={() => navigate(data.user ? "dashboard" : "login")}>{data.user ? <UserRound size={19} /> : <LogIn size={19} />}<span>{data.user ? "My Account" : "Login/Register"}</span></button></div>
+      {data.user && <nav className="sf-customer-nav" aria-label="Customer navigation">{customerNav.map(([view,label]) => <button key={view} className={activeView === view ? "sf-active" : ""} aria-current={activeView === view ? "page" : undefined} onClick={() => navigate(view)}>{label}</button>)}</nav>}
+      <div className="sf-header-actions">
+        {data.user && <button className="sf-balance-chip" onClick={() => navigate("wallet")} aria-label={`Balance ${money(data.user.balanceCents)}`}>{money(data.user.balanceCents)}</button>}
+        <div className="sf-theme-switcher" ref={themeRef}><button className="sf-icon-button" aria-label="Choose color theme" aria-haspopup="menu" aria-expanded={themeMenu} onClick={() => { setThemeMenu(!themeMenu); setUserMenu(false); }}>{dark ? <Moon size={23} /> : <Sun size={23} />}</button>{themeMenu && <div className="sf-theme-menu" role="menu">{([['light','Light',Sun],['dark','Dark',Moon],['system','System',Monitor]] as const).map(([mode,label,Icon]) => <button role="menuitemradio" aria-checked={themeMode === mode} className={themeMode === mode ? "sf-selected" : ""} key={mode} onClick={() => selectTheme(mode)}><Icon size={18} />{label}{themeMode === mode && <Check size={15} />}</button>)}</div>}</div>
+        {data.user ? <div className="sf-user-switcher" ref={userMenuRef}><button className="sf-user-avatar" id="sf-user-menu-trigger" aria-label="Open account menu" aria-haspopup="menu" aria-expanded={userMenu} onClick={() => { setUserMenu(!userMenu); setThemeMenu(false); }}><svg viewBox="0 0 40 40" width="40" height="40" aria-hidden="true"><circle cx="20" cy="20" r="20" fill="#d7e5ff" /><circle cx="20" cy="14.5" r="7.4" fill="#3983e8" /><path d="M6 35c.9-8.4 6.1-12.3 14-12.3S33.1 26.6 34 35a20 20 0 0 1-28 0z" fill="#3983e8" /></svg></button>{userMenu && <div className="sf-user-menu" role="menu" aria-labelledby="sf-user-menu-trigger"><div className="sf-user-identity"><strong title={data.user.name}>{data.user.name}</strong><small title={data.user.email}>{data.user.email}</small></div><div className="sf-user-menu-links"><button role="menuitem" onClick={() => navigate("profile")}><UserRound size={17} />My Profile</button><button role="menuitem" onClick={() => navigate("wallet")}><CreditCard size={17} />Deposit</button><button role="menuitem" onClick={() => navigate("gmail-otp")}><ShoppingBag size={17} />My Orders</button></div><button className="sf-logout" role="menuitem" disabled={!onLogout} onClick={logout}><LogOut size={17} />Logout</button></div>}</div> : <button className="sf-button sf-header-login" onClick={() => navigate("login")}><LogIn size={19} /><span>Login/Register</span></button>}
+      </div>
     </header>
-    {mobileMenu && <div className="sf-mobile-overlay" onClick={() => setMobileMenu(false)}><nav className="sf-mobile-menu" onClick={event => event.stopPropagation()} aria-label="Store navigation"><button className="sf-mobile-close" onClick={() => setMobileMenu(false)} aria-label="Close navigation"><X size={24} /></button><StoreLogo name={name} compact /><button onClick={() => navigate("store")}>Price of Service</button><button onClick={() => navigate(data.user ? "dashboard" : "login")}>{data.user ? "My Account" : "Login/Register"}</button>{data.user?.role === "admin" && <button onClick={() => navigate("admin")}>Admin</button>}</nav></div>}
+    {mobileMenu && <div className="sf-mobile-overlay" onClick={() => setMobileMenu(false)}><nav className="sf-mobile-menu" onClick={event => event.stopPropagation()} aria-label="Store navigation"><button className="sf-mobile-close" onClick={() => setMobileMenu(false)} aria-label="Close navigation"><X size={24} /></button><StoreLogo name={name} compact /><button onClick={() => navigate("store")}>Price of Service</button>{data.user ? <>{customerNav.map(([view,label]) => <button className={activeView === view ? "sf-active" : ""} key={view} onClick={() => navigate(view)}>{label}</button>)}<button onClick={() => navigate("profile")}>My Profile</button><button disabled={!onLogout} onClick={logout}>Logout</button></> : <button onClick={() => navigate("login")}>Login/Register</button>}</nav></div>}
 
-    <main className="sf-container sf-main">
-      {detail ? <ReferenceToolDetail key={detail.id} product={referenceProduct(detail)} onBuy={onBuy} onBack={() => navigate("store")} /> : <>
+    <main className={`sf-container sf-main ${hasInterior ? "sf-interior" : ""}`}>
+      {hasInterior ? children : detail ? <ReferenceToolDetail key={detail.id} product={referenceProduct(detail)} onBuy={onBuy} onBack={() => navigate("store")} /> : <>
       <section className="sf-announcements" aria-label="Store announcements">
         {!hidden.includes("purchase") && <div className="sf-notice"><span className="sf-bell" aria-hidden="true">🔔</span><div className="sf-notice-body"><strong>ចង់ដឹងពី របៀបទិញ Facebook Account?</strong><h2 className="sf-video-heading">ចុចមើលវីដេអូ 👉 <External href="https://www.youtube.com/shorts/Gas976U53FU">🎬របៀបទិញ Account Facebook</External></h2><p>{announcement}</p></div><button className="sf-notice-close" onClick={() => dismiss("purchase")} aria-label="Dismiss purchase announcement"><X size={17} /></button></div>}
         {!hidden.includes("sharing") && <div className="sf-notice sf-sharing-notice"><span className="sf-bell" aria-hidden="true">🔔</span><div className="sf-notice-body"><strong>Sharing Method</strong><ul className="sf-guide-list"><li><External href="https://otp.soahoem.com/?page=guide">គន្លឹះការពារ Checkpoint Facebook</External></li><li><External href="https://youtu.be/EsxW4koJY-g">🎬</External><External href="https://youtu.be/YK5R_f-9hQc">Check មើលខូច Account Disabled.</External></li><li><External href="https://youtu.be/EsxW4koJY-g">🎬</External><External href="https://youtu.be/V_sOxFWiBsk">របៀប Login Facebook account</External></li><li><External href="https://youtu.be/NNoMFMzgo7o"><strong>🎬How to Get Code Sent From Facebook to Hotmail</strong></External></li><li><External href="https://otp.soahoem.com/">OTP.SOAHOEM.COM</External></li></ul></div><button className="sf-notice-close" onClick={() => dismiss("sharing")} aria-label="Dismiss sharing methods"><X size={17} /></button></div>}

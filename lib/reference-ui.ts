@@ -17,13 +17,20 @@ const reference: Record<string, { originalName?: string; name?: string; original
   "tool-02": { originalName: "Social Media Toolkit", name: "Tool Auto Share, Like, Comments, View Videos..", original: ["Monthly or lifetime license", "Digital license delivery", "Customer support from your dashboard", "Demonstration license only"], description: ["Tool Auto Share, Like, Comments, View Videos.."], image: "https://soahoem.com/uploads/products/1795858074_6b0a9e9a344bf.png" },
 };
 
+// Translate only the two exact imported seed names. Historical/custom names
+// remain attached to their original order; no current-catalog lookup or mutation.
+export function referenceDisplayName(productId: string, storedName: string): string {
+  const item = reference[productId];
+  return item?.name && storedName === item.originalName ? item.name : storedName;
+}
+
 export function referenceProduct(product: Product): Product {
   const item = reference[product.id];
   if (!item) return product;
   const defaultDescription = JSON.stringify(product.description) === JSON.stringify(item.original);
   return {
     ...product,
-    name: item.name && product.name === item.originalName ? item.name : product.name,
+    name: referenceDisplayName(product.id, product.name),
     description: defaultDescription ? item.description : product.description,
     image: product.image || item.image || null,
   };

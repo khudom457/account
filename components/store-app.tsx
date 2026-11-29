@@ -4,7 +4,10 @@ import React, { FormEvent, ReactNode, useCallback, useEffect, useRef, useState }
 import { ArrowDownToLine, Bell, BookOpen, Check, CheckCircle2, ChevronDown, CircleDollarSign, CreditCard, Download, Eye, FileText, Home, Inbox, LayoutDashboard, Loader2, LogIn, LogOut, Menu, MessageCircle, Moon, Package, Pencil, Plus, RefreshCw, Search, Settings, ShieldCheck, ShoppingBag, ShoppingCart, Store, Sun, Users, Wallet, X } from "lucide-react";
 import Storefront from "@/components/storefront";
 import ReferenceAuthCard from "@/components/reference-auth";
-import { referenceProduct } from "@/lib/reference-ui";
+import { ReferenceDeposit, ReferenceProfile } from "@/components/reference-account-forms";
+import { ReferenceGmailOtp, ReferenceOrderHistory } from "@/components/reference-history";
+import ReferenceApi from "@/components/reference-api";
+import { referenceDisplayName, referenceProduct } from "@/lib/reference-ui";
 import "@/app/reference-purchase.css";
 import { Bootstrap, money, Order, Product, StoreSettings, Ticket, Topup } from "@/lib/store-types";
 import { applyPreview, makePreview } from "@/lib/preview-store";
@@ -79,6 +82,12 @@ export default function StoreApp({ initialView = "store" }: { initialView?: stri
     previewRef.current = true; setPreview(true); updateData(makePreview(dataRef.current)); navigate("dashboard");
   };
   const exitPreview = async () => { previewRef.current = false; setPreview(false); await refresh(); navigate("store"); };
+  const logout = async () => {
+    try {
+      if (previewRef.current) await exitPreview();
+      else window.location.assign("/signout-with-chatgpt?return_to=%2F");
+    } catch (error) { setToast(error instanceof Error ? error.message : "Unable to sign out. Please try again."); }
+  };
   const mutate: Mutation = async (input, message = "រក្សាទុកបានជោគជ័យ / Saved successfully") => {
     setBusy(true);
     try {
@@ -99,14 +108,22 @@ export default function StoreApp({ initialView = "store" }: { initialView?: stri
   const isAdmin = view.startsWith("admin");
   const isAuth = view === "login" || view === "register";
   const detailProduct = view.startsWith("product-") ? data?.products.find(product => product.id === view.slice(8) && product.active) : undefined;
-  const isStorefront = view === "store" || !!detailProduct;
+  const isStorefront = view === "store" || (view === "dashboard" && !!data?.user) || !!detailProduct;
   const titleItem = [...navItems, ...adminItems].find(i => i[0] === view);
   const onBuy = (product: Product, options?: PurchaseOptions) => { setPurchaseOptions(options); setPurchase(product); };
+  const customerContent = data?.user ? (
+    view === "wallet" ? <ReferenceDeposit data={data} mutate={mutate} busy={busy} /> :
+    view === "gmail-otp" ? <ReferenceGmailOtp data={data} /> :
+    view === "orders" ? <ReferenceOrderHistory data={data} onOrder={setDelivery} /> :
+    view === "profile" ? <ReferenceProfile data={data} mutate={mutate} busy={busy} /> :
+    view === "api" ? <ReferenceApi data={data} /> :
+    view === "support" ? <SupportPanel data={data} mutate={mutate} busy={busy} /> : undefined
+  ) : undefined;
 
   return <div className="soahoem-app" data-theme={dark ? "dark" : "light"}>
     {preview && <div className="preview-ribbon"><span>DEMO PREVIEW · ទិន្នន័យសាកល្បងក្នុងទំព័រនេះប៉ុណ្ណោះ</span><button onClick={exitPreview}>បិទ Demo <X size={15} /></button></div>}
     {!data ? <div className="loading-screen"><div className="brand"><span className="brand-monogram">S</span><strong>SOAHOEM</strong></div>{error ? <><p role="alert">{error}</p><button className="btn" onClick={() => refresh().catch(e => setError(e.message))}><RefreshCw size={17} /> ព្យាយាមម្ដងទៀត</button></> : <><Loader2 className="spin" size={28} /><p>កំពុងរៀបចំហាងរបស់អ្នក…</p></>}</div> : <>
-      {isStorefront ? <Storefront data={data} detail={detailProduct ? referenceProduct(detailProduct) : undefined} onBuy={onBuy} onNavigate={navigate} onDetails={product => navigate(`product-${product.id}`)} dark={dark} onToggleTheme={toggleTheme} /> : isAuth || (!data.user && view !== "guide") ? <AuthCard data={data} view={view} navigate={navigate} explore={explore} /> : view === "guide" ? <Guide navigate={navigate} /> : <div className="workspace-shell">
+      {isStorefront || customerContent ? <Storefront data={data} detail={detailProduct ? referenceProduct(detailProduct) : undefined} activeView={view} onLogout={logout} onBuy={onBuy} onNavigate={navigate} onDetails={product => navigate(`product-${product.id}`)} dark={dark} onToggleTheme={toggleTheme}>{customerContent}</Storefront> : isAuth || (!data.user && view !== "guide") ? <AuthCard data={data} view={view} navigate={navigate} explore={explore} /> : view === "guide" ? <Guide navigate={navigate} /> : <div className="workspace-shell">
         {sidebar && <button className="sidebar-backdrop" aria-label="Close navigation" onClick={() => setSidebar(false)} />}
         <aside className={`sidebar ${sidebar ? "is-open" : ""}`}>
           <button className="brand brand-link" onClick={() => navigate("store")}><img src="/assets/soahoem-logo.png" alt="" /><strong>{data.settings.storeName || "SOAHOEM"}</strong></button>
@@ -137,7 +154,7 @@ export default function StoreApp({ initialView = "store" }: { initialView?: stri
         </div>
       </div>}
       {purchase && <PurchaseModal product={purchase} options={purchaseOptions} data={data} busy={busy} mutate={mutate} close={() => setPurchase(null)} navigate={navigate} onComplete={order => { setPurchase(null); if (order) setDelivery(order); navigate("orders"); }} />}
-      {delivery && <Modal title="ព័ត៌មានការបញ្ជាទិញ / Order details" close={() => setDelivery(null)}><div className="success-banner"><CheckCircle2 size={24} /><span>ការបញ្ជាទិញបានបញ្ចប់<strong>Order #{shortId(delivery.id)}</strong></span><Badge status={delivery.status} /></div><dl className="detail-list"><div><dt>ទំនិញ</dt><dd>{delivery.productName}</dd></div><div><dt>ចំនួន</dt><dd>{delivery.quantity}</dd></div><div><dt>សរុប (Demo USD)</dt><dd>{money(delivery.totalCents)}</dd></div><div><dt>កាលបរិច្ឆេទ</dt><dd>{fmtDate(delivery.createdAt)}</dd></div></dl><label className="field-label" htmlFor="delivery-content">ទិន្នន័យទំនិញ / Delivery</label><textarea id="delivery-content" className="code-area" readOnly value={delivery.delivery.join("\n") || "No delivery content"} rows={5} /><p className="form-help">DEMO-NOT-REAL: ទិន្នន័យគំរូសម្រាប់សាកល្បងប្រព័ន្ធប៉ុណ្ណោះ។</p><div className="button-row"><button className="btn" onClick={() => downloadText(`order-${shortId(delivery.id)}.txt`, delivery.delivery.join("\n"))}><Download size={17} /> Download TXT</button><button className="btn secondary" onClick={() => { setDelivery(null); navigate("support"); }}>ស្នើសុំជំនួយ</button></div></Modal>}
+      {delivery && <Modal title="ព័ត៌មានការបញ្ជាទិញ / Order details" close={() => setDelivery(null)}><div className="success-banner"><CheckCircle2 size={24} /><span>ការបញ្ជាទិញបានបញ្ចប់<strong>Order #{shortId(delivery.id)}</strong></span><Badge status={delivery.status} /></div><dl className="detail-list"><div><dt>ទំនិញ</dt><dd>{referenceDisplayName(delivery.productId, delivery.productName)}</dd></div><div><dt>ចំនួន</dt><dd>{delivery.quantity}</dd></div><div><dt>សរុប (Demo USD)</dt><dd>{money(delivery.totalCents)}</dd></div><div><dt>កាលបរិច្ឆេទ</dt><dd>{fmtDate(delivery.createdAt)}</dd></div></dl><label className="field-label" htmlFor="delivery-content">ទិន្នន័យទំនិញ / Delivery</label><textarea id="delivery-content" className="code-area" readOnly value={delivery.delivery.join("\n") || "No delivery content"} rows={5} /><p className="form-help">DEMO-NOT-REAL: ទិន្នន័យគំរូសម្រាប់សាកល្បងប្រព័ន្ធប៉ុណ្ណោះ។</p><div className="button-row"><button className="btn" onClick={() => downloadText(`order-${shortId(delivery.id)}.txt`, delivery.delivery.join("\n"))}><Download size={17} /> Download TXT</button><button className="btn secondary" onClick={() => { setDelivery(null); navigate("support"); }}>ស្នើសុំជំនួយ</button></div></Modal>}
       {editProduct && <ProductEditor product={editProduct} busy={busy} mutate={mutate} close={() => setEditProduct(null)} />}
       {replyTicket && <ReplyEditor ticket={replyTicket} busy={busy} mutate={mutate} close={() => setReplyTicket(null)} />}
       {archiveProduct && <Modal title="លាក់ទំនិញពីហាង?" close={() => setArchiveProduct(null)}><p>“{archiveProduct.name}” នឹងមិនបង្ហាញនៅទំព័រហាង។ អ្នកអាចបើក Active ម្ដងទៀតក្នុង Edit product។</p><ActionForm onSubmit={async () => { await mutate({ action: "admin.product.archive", productId: archiveProduct.id }); setArchiveProduct(null); }}><div className="button-row"><button className="btn" disabled={busy}>លាក់ទំនិញ</button><button type="button" className="btn secondary" onClick={() => setArchiveProduct(null)}>បោះបង់</button></div></ActionForm></Modal>}

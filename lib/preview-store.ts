@@ -86,7 +86,8 @@ export function applyPreview(source: Bootstrap, input: any): { data: Bootstrap; 
         } else {
           throw new Error("Choose a monthly or lifetime license.");
         }
-      } else if (product.stock < quantity) {
+      }
+      if (product.stock < quantity) {
         throw new Error(`Only ${product.stock} items remain in preview stock.`);
       }
       const totalCents = integer(unitPriceCents * quantity, "Order total", 0);
@@ -99,6 +100,7 @@ export function applyPreview(source: Bootstrap, input: any): { data: Bootstrap; 
         email: user.email,
         productId: product.id,
         productName: product.name,
+        productKind: product.kind,
         unitPriceCents,
         quantity,
         totalCents,
@@ -108,7 +110,7 @@ export function applyPreview(source: Bootstrap, input: any): { data: Bootstrap; 
         ...(requestId ? { previewRequestId: requestId } : {}),
       };
       user.balanceCents -= totalCents;
-      if (product.kind === "account") product.stock -= quantity;
+      product.stock -= quantity;
       data.orders.unshift(order);
       data.admin?.orders.unshift(copy(order));
       data.transactions.unshift({ id: identifier("transaction"), type: "purchase", amountCents: -totalCents, description: `Preview purchase · ${product.name} × ${quantity}`, createdAt: order.createdAt });

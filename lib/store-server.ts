@@ -37,7 +37,7 @@ function mapProduct(row: Row): Product {
   return { id: String(row.id), name: String(row.name), kind: row.kind === "tool" ? "tool" : "account", region: String(row.region), priceCents: Number(row.price_cents), lifetimePriceCents: row.lifetime_price_cents === null ? null : Number(row.lifetime_price_cents), description: parseArray(row.description_json), details: String(row.details), stock: Number(row.stock ?? 0), active: Number(row.active) === 1, sortOrder: Number(row.sort_order), image: row.image ? String(row.image) : null };
 }
 function mapOrder(row: Row): Order {
-  return { id: String(row.id), userId: String(row.user_id), userName: String(row.user_name ?? ""), email: String(row.email ?? ""), productId: String(row.product_id), productName: String(row.product_name), unitPriceCents: Number(row.unit_price_cents), quantity: Number(row.quantity), totalCents: Number(row.total_cents), status: row.status === "cancelled" ? "cancelled" : row.status === "pending" ? "pending" : "completed", delivery: parseArray(row.delivery_json), createdAt: String(row.created_at) };
+  return { id: String(row.id), userId: String(row.user_id), userName: String(row.user_name ?? ""), email: String(row.email ?? ""), productId: String(row.product_id), productName: String(row.product_name), productKind: row.product_kind === "tool" ? "tool" : "account", unitPriceCents: Number(row.unit_price_cents), quantity: Number(row.quantity), totalCents: Number(row.total_cents), status: row.status === "cancelled" ? "cancelled" : row.status === "pending" ? "pending" : "completed", delivery: parseArray(row.delivery_json), createdAt: String(row.created_at) };
 }
 function mapTopup(row: Row): Topup {
   return { id: String(row.id), userId: String(row.user_id), userName: String(row.user_name ?? ""), email: String(row.email ?? ""), amountCents: Number(row.amount_cents), reference: String(row.reference), status: row.status === "approved" ? "approved" : row.status === "rejected" ? "rejected" : "pending", note: String(row.note ?? ""), createdAt: String(row.created_at) };
@@ -100,7 +100,7 @@ async function currentUser(required = false): Promise<StoreUser | null> {
   if (!identity) { if (required) throw new StoreError("Please sign in to continue.",401); return null; }
   return ensureUser(identity);
 }
-const ordersQuery = "SELECT o.*,u.name AS user_name,u.email,COALESCE((SELECT json_group_array(i.content) FROM store_inventory i WHERE i.order_id=o.id),'[]') AS delivery_json FROM store_orders o JOIN store_users u ON u.id=o.user_id";
+const ordersQuery = "SELECT o.*,p.kind AS product_kind,u.name AS user_name,u.email,COALESCE((SELECT json_group_array(i.content) FROM store_inventory i WHERE i.order_id=o.id),'[]') AS delivery_json FROM store_orders o JOIN store_users u ON u.id=o.user_id LEFT JOIN store_products p ON p.id=o.product_id";
 const topupsQuery = "SELECT t.*,u.name AS user_name,u.email FROM store_topups t JOIN store_users u ON u.id=t.user_id";
 const ticketsQuery = "SELECT t.*,u.name AS user_name FROM store_tickets t JOIN store_users u ON u.id=t.user_id";
 
