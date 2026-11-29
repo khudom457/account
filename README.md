@@ -1,10 +1,52 @@
-# SOAHOEM Store — version 9 customer account handover
+# SOAHOEM Store — version 10 store administration handover
 
 ## សេចក្ដីណែនាំ
 
-កំណែទី៩ នេះបង្កើតរូបរាងហាងតាមទំព័រសាធារណៈ និងទំព័រគណនីអតិថិជនរបស់ **soahoem.com** ដែលបានចូលពិនិត្យដោយមានសិទ្ធិ។ ទំព័រដែលបានពិនិត្យរួមមាន Home, Deposit, Gmail OTP, Order History ទាំងបីផ្ទាំង, My Profile និង API។ មិនបានចូលមើល Admin ឬទទួលបាន source code របស់គេហទំព័រដើមទេ ដូច្នេះផ្នែក Admin និងប្រព័ន្ធខាងក្រោយនៅក្នុងគម្រោងនេះជាការអនុវត្តដែលបង្កើតថ្មី។
+កំណែទី១០ នេះបង្កើតរូបរាងហាងតាមទំព័រសាធារណៈ និងទំព័រគណនីអតិថិជនរបស់ **soahoem.com** ដែលបានចូលពិនិត្យដោយមានសិទ្ធិ។ ទំព័រដែលបានពិនិត្យរួមមាន Home, Deposit, Gmail OTP, Order History ទាំងបីផ្ទាំង, My Profile និង API។ មិនបានចូលមើល Admin ឬទទួលបាន source code របស់គេហទំព័រដើមទេ ដូច្នេះផ្នែក Admin និងប្រព័ន្ធខាងក្រោយនៅក្នុងគម្រោងនេះជាការអនុវត្តដែលបង្កើតថ្មី។
 
 ប្រព័ន្ធនេះសម្រាប់សាកល្បង៖ គណនីថ្មីចាប់ផ្ដើមមានសមតុល្យ **$0.00** ហើយទំនិញដែលប្រគល់ជូនមានតែទិន្នន័យ **DEMO-NOT-REAL**។ ការទិញ ការបញ្ចូលសមតុល្យ និងការអនុម័តទាំងអស់មិនមែនជាប្រតិបត្តិការប្រាក់ពិតទេ។ ការភ្ជាប់ ABA/KHQR និងការផ្គូផ្គងផ្នែក Admin ឬដំណាក់កាលដែលមិនទាន់បានឃើញ ត្រូវការការកំណត់បន្ថែម និងឯកសារ ឬរូបភាពយោងពីម្ចាស់គម្រោង។
+
+## Version 10 — store administration and content editor
+
+Open `/admin` and use the existing **store owner sign-in**. This administrative entry retains the bound owner identity; ordinary customer registration never grants administrator access. Customers continue using their store email/password. After signing in, the owner can also choose **Manage store** from the storefront account menu.
+
+The administrator workspace includes:
+
+| Section | Available management |
+| --- | --- |
+| Overview | Demo sales, loaded orders/customers, pending top-ups, stock checks and quick links. |
+| Products | Create, edit, archive and restore; general and Khmer/English names/descriptions; price and lifetime price; image and tutorial URLs; hide images/tutorials; kind, region, visibility and display order. |
+| Inventory | Import 1–500 `DEMO-` lines, count duplicates, page through available/allocated stock and remove an unallocated item. Allocated delivery records cannot be removed or resold. |
+| Orders | Search/filter, view delivery, export CSV, and cancel/refund a completed demo order with a required reason. Refunds require a recorded purchase debit and credit at most once. |
+| Customers | Search accounts, export CSV, edit customer display names, and add/deduct demo wallet credit with a required reason. No email, password or role reassignment is exposed. |
+| Top-ups | Approve or reject pending requests with a note. Approval credits at most once. |
+| Support | Read customer requests, reply, and choose open/closed status. |
+| Store editor | Store identity/contact/payment display; appearance; announcements; menu visibility; footer/social links; About/Terms/Privacy pages; searchable bilingual interface wording. |
+| Activity log | Most recent 200 administrator actions, actor, target and timestamp. Delivered payloads, passwords and private retry metadata are excluded. |
+
+### Editing the storefront
+
+The Store editor saves content to D1. Saved settings are reflected in customer pages after refresh/navigation and remain available across browsers. **Save changes** applies the draft; **Discard** returns to saved content. Switching language or editor sections retains the draft. Navigating away through the administrator sidebar warns about unsaved content.
+
+Appearance controls include the logo URL, primary color, page background, text color, content width and card corner radius. Announcement sections have independent visibility, Khmer/English copy and editable/reorderable links. Navigation controls hide links while preserving account history. Footer controls include copyright text, payment-logo display and social links. Information pages appear in the footer when content is entered. The Deposit page can show store account/QR details and bilingual instructions, while retaining the notice that bank payments are not connected.
+
+The searchable interface text editor contains **282** public UI entries. Blank text overrides use the original wording. Application safety/status disclosures and authentication requirements remain tied to actual behavior. Custom content is rendered as plain React text; no custom HTML or scripts are accepted. Product translation fields can override the imported reference presentation or fall back to general product content when cleared. Image and tutorial controls can also hide imported reference assets.
+
+Images are configured through HTTPS URLs or existing local asset paths. File uploads and live banking integration are not included in this change. Currency remains USD; customer accounts still start at **$0.00** and use a minimum six-character store password.
+
+### Persistence and write guarantees
+
+The additive migration `0002_perfect_agent_brand.sql` creates the administrative audit table and adds `content_json` to products. Existing migrations, account bindings, saved balances and order history are retained. `StoreSettings.content` holds explicitly validated configuration; absent content receives defaults for compatibility with versions 1–9.
+
+Every administrator endpoint requires an authenticated administrator on the server. Wallet adjustments, purchase refunds and their ledger/audit records are atomic D1 batches. Repeated operation IDs replay safely; reusing an ID for different input is rejected. Adjustments are limited to ±$10,000 per operation and cannot produce a negative balance. Refunds leave delivered stock allocated. Customer name updates cannot smuggle email, role, password or balance changes. CSV exports escape formula prefixes.
+
+Products and administrative history use the existing bounded bootstrap lists (up to 500 products/orders/top-ups/tickets and 1,000 accounts); inventory listing has explicit pagination. Overview values summarize the loaded history rather than claiming lifetime totals for data beyond those bounds.
+
+### Version 10 verification
+
+Browser QA with temporary synthetic fixtures covered the desktop administrator dashboard, Store editor, dirty-navigation confirmation, retained drafts across Khmer/English switching, product translation fields and customer adjustment dialog. Saving an appearance/announcement/text draft visibly updated the synthetic storefront: the new primary color, renamed store, edited heading, hidden sharing section and changed purchase button all rendered. At 390px and 320px frames, English and Khmer editor/product-dialog content stayed within the document width. Temporary fixture routes were removed before the deployment build; no hosted customer or balance was changed during UI QA.
+
+The production build, TypeScript and whitespace checks passed. The isolated built-Worker admin suite passed authorization/payload spoofing, persisted bilingual content and validation, product/inventory management, concurrent/idempotent wallet adjustments, exactly-once refunds, allocation preservation, top-up/support compatibility and audit privacy. The existing customer-auth Worker suite also passed all nine checks plus platform-balance preservation and credential-storage assertions against the new migration. Both suites used disposable D1 databases, not the hosted store. Run them with `node scripts/verification/admin-worker.mjs` and `node scripts/verification/customer-auth-worker.mjs`. A hosted owner-session mutation was not performed during QA; publication status and the owner-entry page are checked at delivery.
 
 ## Scope and implemented features
 

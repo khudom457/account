@@ -4,11 +4,12 @@ import { useEffect, useState, type ReactNode } from "react";
 import { ChevronDown, Monitor } from "lucide-react";
 import { money, type Product } from "../lib/store-types";
 import { isReferenceProductDetails } from "../lib/reference-ui";
+import { safeContentUrl } from "../lib/store-content";
 import { useLocale } from "./locale-provider";
 import "../app/reference-tool-detail.css";
 
 export type ToolPlanSelection = { plan: "monthly" | "lifetime"; months: number };
-type Props = { product: Product; onBuy: (product: Product, options?: ToolPlanSelection) => void; onBack: () => void };
+type Props = { product: Product; onBuy: (product: Product, options?: ToolPlanSelection) => void; onBack: () => void; supportUrl?: string };
 const tutorialLinks = [
   ["EsxW4koJY-g", "ទិញ និងទាញយកកម្មវិធី", "Buy and download the software"],
   ["D5lf9YfIMpI", "ដំឡើងកម្មវិធីលើកុំព្យូទ័រ", "Install the software on your computer"],
@@ -23,19 +24,20 @@ const tutorialLinks = [
   ["oruZ-unJh4Y", "ធ្វើបច្ចុប្បន្នភាពកម្មវិធី", "Update the software"],
 ] as const;
 const planPrice = (cents: number) => new Intl.NumberFormat("en-US", { style: "currency", currency: "USD", minimumFractionDigits: 0, maximumFractionDigits: 2 }).format(cents / 100);
-function ExternalLink({ href, children }: { href: string; children: ReactNode }) { return <a href={href} target="_blank" rel="noopener noreferrer">{children}</a>; }
+function ExternalLink({ href, children }: { href: string; children: ReactNode }) { return safeContentUrl(href, false) ? <a href={href} target="_blank" rel="noopener noreferrer">{children}</a> : <span>{children}</span>; }
 
-export default function ReferenceToolDetail({ product, onBuy }: Props) {
+export default function ReferenceToolDetail({ product, onBuy, supportUrl }: Props) {
   const { t } = useLocale();
   const [plan, setPlan] = useState<"monthly" | "lifetime" | null>(null);
   const [months, setMonths] = useState(1);
   const [imageFailed, setImageFailed] = useState(false);
-  useEffect(() => { setPlan(null); setMonths(1); setImageFailed(false); }, [product.id, product.image]);
+  useEffect(() => { setPlan(null); setMonths(1); }, [product.id]);
+  useEffect(() => setImageFailed(false), [product.image]);
   const lifetime = product.lifetimePriceCents;
   const total = plan === "lifetime" ? (lifetime ?? 0) : product.priceCents * months;
   const available = product.active && product.stock > 0;
   const hasEditedDetails = !!product.details && !isReferenceProductDetails(product.details);
-  const referenceGuide = product.id === "tool-01" && !hasEditedDetails;
+  const referenceGuide = !product.hideTutorial && product.id === "tool-01" && !hasEditedDetails && !product.tutorialUrl;
   const description = hasEditedDetails
     ? product.details
     : referenceGuide
@@ -46,18 +48,20 @@ export default function ReferenceToolDetail({ product, onBuy }: Props) {
     <h1 id="sf-detail-title">{product.name}</h1>
     <div className="sf-detail-layout">
       <article className="sf-detail-description">
-        <div className="sf-detail-image">{product.image && !imageFailed ? <img src={product.image} alt={product.name} onError={() => setImageFailed(true)} /> : <div className="sf-detail-image-fallback"><Monitor size={40} /><span>{t("រូបភាពមិនទាន់មាន", "Image unavailable")}</span></div>}</div>
+        {!product.hideImage && <div className="sf-detail-image">{product.image && safeContentUrl(product.image, false) && !imageFailed ? <img src={product.image} alt={product.name} onError={() => setImageFailed(true)} /> : <div className="sf-detail-image-fallback"><Monitor size={40} /><span>{t("រូបភាពមិនទាន់មាន", "Image unavailable")}</span></div>}</div>}
         <h2>{t("ការពិពណ៌នា", "Description")}</h2>
-        <p>{description}</p>
+        <p className="sf-editable-description">{description}</p>
+        {!product.hideTutorial && product.tutorialUrl && <p className="sf-custom-tutorial"><ExternalLink href={product.tutorialUrl}>{t("មើលវីដេអូណែនាំ", "Watch tutorial")}</ExternalLink></p>}
         {referenceGuide && <>
           <ul className="sf-detail-tutorials">{tutorialLinks.map(([id, km, en]) => <li key={id}><ExternalLink href={`https://youtu.be/${id}`}>🎬 {t(km,en)}</ExternalLink></li>)}</ul>
           <div className="sf-detail-support">
             <h3>{t("ព័ត៌មានជំនួយពីគេហទំព័រយោង", "Reference website support")}</h3>
             <p>{t("ម៉ោងផ្ដល់ជំនួយរបស់គេហទំព័រយោង៖", "Reference website support hours:")} <strong>{t("ចន្ទ–សុក្រ ម៉ោង ៩ព្រឹក–៩យប់", "Monday–Friday, 9:00 AM–9:00 PM")}</strong>.</p>
-            <p><ExternalLink href="https://t.me/soahoemmmo">{t("ទំនាក់ទំនងក្រុមជំនួយរបស់ soahoem.com តាម Telegram", "Contact soahoem.com support on Telegram")}</ExternalLink></p>
+            <p><ExternalLink href={supportUrl || "https://t.me/soahoemmmo"}>{supportUrl ? t("ទាក់ទងផ្នែកជំនួយ", "Contact support") : t("ទំនាក់ទំនងក្រុមជំនួយរបស់ soahoem.com តាម Telegram", "Contact soahoem.com support on Telegram")}</ExternalLink></p>
             <p className="sf-support-attribution">{t("ម៉ោងទាំងនេះជាព័ត៌មានរបស់គេហទំព័រយោង និងមិនមែនជាការធានាសេវាកម្មសម្រាប់គេហទំព័រគំរូនេះទេ។", "These hours belong to the reference website and do not represent guaranteed support for this demonstration website.")}</p>
           </div>
         </>}
+        {!referenceGuide && supportUrl && <p><ExternalLink href={supportUrl}>{t("ទាក់ទងផ្នែកជំនួយ", "Contact support")}</ExternalLink></p>}
       </article>
       <div className="sf-detail-sidebar">
         <aside className="sf-detail-purchase" aria-label={t("ការទិញអាជ្ញាបណ្ណ", "License purchase")}>

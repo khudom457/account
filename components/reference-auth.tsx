@@ -1,8 +1,9 @@
 "use client";
 
-import { useState, type FormEvent } from "react";
+import { useEffect, useState, type FormEvent, type CSSProperties } from "react";
 import { CheckCircle2, Eye, EyeOff, Loader2, LogIn, ShieldCheck, Store, UserRound } from "lucide-react";
 import type { Bootstrap } from "@/lib/store-types";
+import { resolveStoreContent, safeContentUrl } from "@/lib/store-content";
 import { LanguageSwitcher, useLocale } from "@/components/locale-provider";
 import "@/app/reference-auth.css";
 
@@ -16,6 +17,11 @@ type AuthField = "name" | "email" | "password" | "confirmation" | "";
 
 export default function ReferenceAuthCard({ data, view, navigate, explore }: ReferenceAuthCardProps) {
   const { t, translateMessage } = useLocale();
+  const content = resolveStoreContent(data.settings.content);
+  const [logoFailed, setLogoFailed] = useState(false);
+  useEffect(() => setLogoFailed(false), [content.branding.logoUrl]);
+  const logo = !logoFailed && safeContentUrl(content.branding.logoUrl, false) ? content.branding.logoUrl : "/assets/soahoem-logo.png";
+  const brandStyle = { "--store-primary": content.branding.primaryColor, "--store-background": content.branding.pageBackground, "--store-text": content.branding.textColor, "--store-radius": `${content.branding.cornerRadius}px` } as CSSProperties;
   const feedback = (message: string) => {
     const messages: Record<string, string> = {
       "Unable to start administrator sign-in. Please try again.": "មិនអាចចាប់ផ្ដើមការចូលជាអ្នកគ្រប់គ្រងបាន។ សូមព្យាយាមម្ដងទៀត។",
@@ -91,13 +97,13 @@ export default function ReferenceAuthCard({ data, view, navigate, explore }: Ref
     }
   };
 
-  return <main className="reference-auth-screen">
+  return <main className="reference-auth-screen" style={brandStyle}>
     <div className="reference-auth-toolbar"><a className="reference-auth-back" href="/" target="_top"><Store size={17} />{t("ត្រឡប់ទៅហាង", "Back to store")}</a><LanguageSwitcher className="reference-auth-language" /></div>
     <div className="reference-auth-layout">
       <div className="reference-auth-decoration reference-auth-decoration-top" aria-hidden="true" />
       <div className="reference-auth-decoration reference-auth-decoration-bottom" aria-hidden="true" />
       <section className="reference-auth-card" aria-labelledby="reference-auth-title">
-        <a className="reference-auth-brand" href="/" target="_top" aria-label={t("ទំព័រហាង SOAHOEM", "SOAHOEM storefront")}><img src="/assets/soahoem-logo.png" width={40} height={40} alt="" /><span>{data.settings.storeName === "SOAHOEM.COM" ? "SOAHOEM" : data.settings.storeName || "SOAHOEM"}</span></a>
+        <a className="reference-auth-brand" href="/" target="_top" aria-label={t("ទំព័រហាង", "Storefront")}><img src={logo} width={40} height={40} alt="" onError={() => setLogoFailed(true)} /><span>{data.settings.storeName || "SOAHOEM"}</span></a>
         <h1 id="reference-auth-title">{title}</h1>
         <p className="reference-auth-intro">{data.user ? t("អ្នកបានចូលគណនីរួចហើយ។ អាចបើកព័ត៌មានគណនីរបស់អ្នកបាន។", "You are already signed in. Open your profile to view your account.") : ownerEntry ? t("សម្រាប់ម្ចាស់ហាងដែលមានសិទ្ធិគ្រប់គ្រងប្រព័ន្ធ។", "For the store owner with administrator access.") : register ? t("បង្កើតគណនីជាមួយអ៊ីមែលរបស់អ្នក ដើម្បីទិញទំនិញ និងរក្សាទុកប្រវត្តិការបញ្ជាទិញ។", "Create an account with your email to shop and save your order history.") : t("សូមបញ្ចូលអ៊ីមែល និងពាក្យសម្ងាត់ ដើម្បីបន្តទៅគណនីរបស់អ្នក។", "Enter your email and password to continue to your account.")}</p>
         {data.user ? <>

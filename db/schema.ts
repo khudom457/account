@@ -27,6 +27,7 @@ export const products = sqliteTable("store_products", {
   active: integer("active").notNull().default(1),
   sortOrder: integer("sort_order").notNull().default(0),
   image: text("image"),
+  contentJson: text("content_json").notNull().default("{}"),
 }, t => [check("product_price_positive", sql`${t.priceCents} > 0`), check("product_kind_valid", sql`${t.kind} IN ('account', 'tool')`), check("product_lifetime_price_positive", sql`${t.lifetimePriceCents} IS NULL OR ${t.lifetimePriceCents} > 0`)]);
 
 export const orders = sqliteTable("store_orders", {
@@ -106,3 +107,16 @@ export const customerAuthLimits = sqliteTable("customer_auth_limits", {
   attempts: integer("attempts").notNull(),
   expiresAt: integer("expires_at").notNull(),
 }, t => [index("customer_auth_limits_expiry_idx").on(t.expiresAt), check("customer_auth_attempts_positive", sql`${t.attempts} > 0`)]);
+
+// Administrative history and idempotency claims share the same atomic D1 transaction
+// as wallet/refund mutations. Null request keys are allowed for ordinary edits.
+export const adminAudit = sqliteTable("store_admin_audit", {
+  id: text("id").primaryKey(),
+  actorId: text("actor_id").notNull().references(() => users.id),
+  action: text("action").notNull(),
+  targetId: text("target_id").notNull(),
+  summary: text("summary").notNull(),
+  detailsJson: text("details_json").notNull().default("{}"),
+  requestKey: text("request_key"),
+  createdAt: text("created_at").notNull(),
+}, t => [uniqueIndex("admin_audit_request_unique").on(t.requestKey), index("admin_audit_created_idx").on(t.createdAt)]);

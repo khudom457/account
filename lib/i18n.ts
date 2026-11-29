@@ -5,6 +5,35 @@ export function isLanguage(value: unknown): value is Language { return value ===
 // Only application messages are translated; customer content and payloads retain their original values.
 const messages: Record<string, string> = {
   "Saved successfully": "រក្សាទុកបានជោគជ័យ",
+  "Unable to load inventory.": "មិនអាចទាញយកទិន្នន័យស្តុកបានទេ។",
+  "The price must be greater than zero.": "តម្លៃត្រូវតែធំជាងសូន្យ។",
+  "Use an HTTPS image URL or a local path.": "សូមប្រើតំណរូបភាព HTTPS ឬផ្លូវក្នុងវេបសាយ។",
+  "Enter between 1 and 500 lines.": "សូមបញ្ចូលពី ១ ដល់ ៥០០ បន្ទាត់។",
+  "Amount must be between $0.01 and $10,000.": "ចំនួនត្រូវតែពី $0.01 ដល់ $10,000។",
+  "Enter a valid amount with at most two decimal places.": "សូមបញ្ចូលចំនួនប្រាក់ត្រឹមត្រូវ ដោយមានទសភាគមិនលើសពី ២ ខ្ទង់។",
+  "Enter a valid amount.": "សូមបញ្ចូលចំនួនប្រាក់ឱ្យបានត្រឹមត្រូវ។",
+  "Updated store settings and content": "បានកែការកំណត់ និងខ្លឹមសារហាង",
+  "Updated customer display name": "បានកែឈ្មោះអតិថិជន",
+  "Approved demo top-up request": "បានអនុម័តសំណើបញ្ចូលសមតុល្យសាកល្បង",
+  "Rejected demo top-up request": "បានបដិសេធសំណើបញ្ចូលសមតុល្យសាកល្បង",
+  "Replied to support ticket (open)": "បានឆ្លើយតបសំណើជំនួយ និងរក្សាស្ថានភាពបើក",
+  "Replied to support ticket (closed)": "បានឆ្លើយតប និងបិទសំណើជំនួយ",
+  "Use an HTTPS URL or a local path.": "សូមប្រើតំណ HTTPS ឬផ្លូវទំព័រក្នុងហាង។",
+  "Use an HTTPS QR image URL or a local asset path.": "សូមប្រើតំណរូបភាព QR ប្រភេទ HTTPS ឬផ្លូវរូបភាពក្នុងហាង។",
+  "Choose a six-digit hex color.": "សូមជ្រើសរើសកូដពណ៌ដែលមានសញ្ញា # និងតួអក្សរ ៦ តួ។",
+  "Use at most 12 links in each section.": "សូមប្រើតំណភ្ជាប់មិនលើសពី ១២ ក្នុងផ្នែកនីមួយៗ។",
+  "Each link needs a unique ID.": "តំណនីមួយៗត្រូវមានលេខសម្គាល់ដែលមិនស្ទួនគ្នា។",
+  "Use at most 400 interface text overrides.": "សូមកែអត្ថបទផ្ទាំងប្រើប្រាស់មិនលើសពី ៤០០ កន្លែង។",
+  "Interface text is too large.": "អត្ថបទផ្ទាំងប្រើប្រាស់មានទំហំធំពេក។",
+  "Choose available, delivered or all inventory.": "សូមជ្រើសរើសស្តុកដែលនៅសល់ បានចែកជូន ឬទាំងអស់។",
+  "The adjustment must be greater or less than zero.": "ចំនួនកែសមតុល្យត្រូវធំជាង ឬតូចជាងសូន្យ។",
+  "The adjustment would make the balance negative or exceed the wallet limit.": "ការកែនេះនឹងធ្វើឱ្យសមតុល្យអវិជ្ជមាន ឬលើសកម្រិតកាបូបប្រាក់។",
+  "Customer not found.": "រកមិនឃើញអតិថិជន។",
+  "Order not found.": "រកមិនឃើញការបញ្ជាទិញ។",
+  "This order cannot be refunded or has already been refunded.": "ការបញ្ជាទិញនេះមិនអាចសងសមតុល្យវិញបានទេ ឬបានសងរួចហើយ។",
+  "This inventory item was already delivered or no longer exists.": "ស្តុកនេះបានចែកជូនអតិថិជនរួចហើយ ឬលែងមាន។",
+  "This request ID was already used for a different change.": "លេខសម្គាល់សំណើនេះត្រូវបានប្រើសម្រាប់ការកែប្រែផ្សេងរួចហើយ។",
+  "Use letters, numbers, underscores or hyphens in the request ID.": "លេខសម្គាល់សំណើត្រូវប្រើអក្សរ លេខ សញ្ញា _ ឬសញ្ញា -។",
   "Unable to load store data. Please try again.": "មិនអាចទាញយកទិន្នន័យបាន។ សូមព្យាយាមម្ដងទៀត។",
   "Unable to save. Please try again.": "មិនអាចរក្សាទុកបាន។ សូមព្យាយាមម្ដងទៀត។",
   "Unable to sign out. Please try again.": "មិនអាចចាកចេញបាន។ សូមព្យាយាមម្ដងទៀត។",
@@ -92,20 +121,30 @@ const messages: Record<string, string> = {
 };
 const englishMessages = new Map(Object.entries(messages).map(([en, km]) => [km, en]));
 const fieldNames: Record<string, string> = {
+  "Store content": "ខ្លឹមសារហាង", Branding: "រូបរាងហាង", Announcements: "សេចក្ដីជូនដំណឹង", Navigation: "ម៉ឺនុយ", Footer: "ផ្នែកខាងក្រោម", Pages: "ទំព័រ", "Interface text": "អត្ថបទផ្ទាំងប្រើប្រាស់", "Interface text key": "លេខសម្គាល់អត្ថបទ", "Logo URL": "តំណឡូហ្គោ", "Content width": "ទទឹងខ្លឹមសារ", "Corner radius": "ភាពមូលនៃជ្រុង", "Announcement title": "ចំណងជើងសេចក្ដីជូនដំណឹង", "Announcement body": "ខ្លឹមសារសេចក្ដីជូនដំណឹង", "Video label": "អត្ថបទតំណវីដេអូ", "Video URL": "តំណវីដេអូ", "Sharing title": "ចំណងជើងចែករំលែក", "Link label": "អត្ថបទតំណ", "Link URL": "តំណភ្ជាប់", "Link ID": "លេខសម្គាល់តំណ", "Footer text": "អត្ថបទផ្នែកខាងក្រោម", "Bank image URL": "តំណរូបភាពធនាគារ", "About page": "ទំព័រអំពីហាង", "Terms page": "ទំព័រលក្ខខណ្ឌ", "Privacy page": "ទំព័រឯកជនភាព", "Deposit help": "ការណែនាំបញ្ចូលប្រាក់", "Product translations": "ការបកប្រែទំនិញ", "Product translation": "ការបកប្រែទំនិញ", "Translated product name": "ឈ្មោះទំនិញបកប្រែ", "Translated product details": "ព័ត៌មានទំនិញបកប្រែ", "Translated description": "ការពិពណ៌នាបកប្រែ", "Tutorial URL": "តំណការណែនាំ", "Page size": "ចំនួនក្នុងមួយទំព័រ", Offset: "ទីតាំងទំព័រ", Customer: "អតិថិជន", "Adjustment in cents": "ចំនួនកែសមតុល្យជាសេន", Reason: "មូលហេតុ", Order: "ការបញ្ជាទិញ", "Inventory item": "ទំនិញក្នុងស្តុក",
   Name: "ឈ្មោះ", Password: "ពាក្យសម្ងាត់", Product: "ទំនិញ", Quantity: "ចំនួន", Months: "ចំនួនខែ", "Request ID": "លេខសម្គាល់សំណើ", "Product name": "ឈ្មោះទំនិញ", "Product ID": "លេខសម្គាល់ទំនិញ", Region: "តំបន់", "Price in cents": "តម្លៃជាសេន", "Lifetime price in cents": "តម្លៃអចិន្ត្រៃយ៍ជាសេន", "Lifetime price": "តម្លៃអចិន្ត្រៃយ៍", Description: "ការពិពណ៌នា", Details: "ព័ត៌មានលម្អិត", "Sort order": "លំដាប់បង្ហាញ", "Image URL": "តំណរូបភាព", Settings: "ការកំណត់", "Store name": "ឈ្មោះហាង", Announcement: "សេចក្ដីជូនដំណឹង", Notice: "សេចក្ដីណែនាំ", "Payment name": "ឈ្មោះអ្នកទទួលប្រាក់", "Payment account": "គណនីទូទាត់", "QR image URL": "តំណរូបភាព QR", Amount: "ចំនួនទឹកប្រាក់", "Amount in cents": "ចំនួនទឹកប្រាក់ជាសេន", Reference: "លេខយោង", "Payment reference": "លេខយោងការទូទាត់", Subject: "ប្រធានបទ", Message: "សារ", Reply: "ចម្លើយតប", "Top-up ID": "លេខសម្គាល់សំណើបញ្ចូលប្រាក់", "Ticket ID": "លេខសម្គាល់សំណើជំនួយ", Note: "កំណត់សម្គាល់", Stock: "ស្តុក", "Number of months": "ចំនួនខែ", "Top-up amount in cents": "ចំនួនទឹកប្រាក់បញ្ចូលជាសេន", "Order total": "តម្លៃសរុប",
 };
 
 export function localizeMessage(message: string, language: Language): string {
   if (language === "en") return englishMessages.get(message) || message;
   if (messages[message]) return messages[message];
+  const productActivity = message.match(/^(Created|Updated|Archived) product: (.+)$/);
+  if (productActivity) return `${productActivity[1] === "Created" ? "បានបង្កើតទំនិញ" : productActivity[1] === "Updated" ? "បានកែទំនិញ" : "បានលាក់ទំនិញ"}៖ ${productActivity[2]}`;
+  const inventoryActivity = message.match(/^Imported (\d+) demo inventory item\(s\)$/);
+  if (inventoryActivity) return `បានបញ្ចូលស្តុកសាកល្បង ${inventoryActivity[1]} ឯកតា`;
+  if (message.startsWith("Removed unsold inventory from product ")) return `បានដកស្តុកមិនទាន់លក់ពីទំនិញ ${message.slice(37)}`;
+  if (message.startsWith("Adjusted demo wallet ")) return `បានកែសមតុល្យសាកល្បង ${message.slice(21)}`;
+  if (message.startsWith("Cancelled and refunded demo order: ")) return `បានលុបចោលការបញ្ជាទិញ និងសងសមតុល្យសាកល្បង៖ ${message.slice(34)}`;
   const characters = message.match(/^(.+) must contain (\d+)[–-](\d+) characters\.$/);
   if (characters) return `${fieldNames[characters[1]] || characters[1]}ត្រូវមានពី ${characters[2]} ដល់ ${characters[3]} តួអក្សរ។`;
-  const numeric = message.match(/^(.+) must be a whole number (?:from|between) (\d+) (?:to|and) (\d+)\.$/);
+  const numeric = message.match(/^(.+) must be a whole number (?:from|between) (-?\d+) (?:to|and) (-?\d+)\.$/);
   if (numeric) return `${fieldNames[numeric[1]] || numeric[1]}ត្រូវជាចំនួនគត់ពី ${numeric[2]} ដល់ ${numeric[3]}។`;
   const required = message.match(/^(.+) is required\.$/);
   if (required) return `សូមបញ្ចូល${fieldNames[required[1]] || required[1]}។`;
   const invalid = message.match(/^(.+) is invalid\.$/);
   if (invalid) return `${fieldNames[invalid[1]] || invalid[1]}មិនត្រឹមត្រូវ។`;
+  const flag = message.match(/^(.+) must be true or false\.$/);
+  if (flag) return `សូមជ្រើសរើសបើក ឬបិទសម្រាប់ ${fieldNames[flag[1]] || flag[1]}។`;
   const stock = message.match(/^Only (\d+) items remain in preview stock\.$/);
   if (stock) return `ស្តុកសាកល្បងនៅសល់តែ ${stock[1]} ប៉ុណ្ណោះ។`;
   return message;

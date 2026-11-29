@@ -42,3 +42,24 @@
 @media(min-width:992px) and (max-width:1199.98px){.sf-navbar.sf-authenticated{gap:14px}.sf-customer-nav{gap:12px}.sf-customer-nav>button{font-size:13px}.sf-authenticated .sf-header-actions{gap:8px}.sf-authenticated .sf-language-switcher{width:90px}}
 @media(max-width:575.98px){.sf-language-switcher{width:74px}.sf-language-switcher select{font-size:12px;padding:7px 20px 7px 8px}.sf-language-switcher .language-switcher-icon{display:none}.sf-authenticated .sf-navbar-brand{gap:10px}.sf-navbar.sf-authenticated{gap:10px}}
 @media(max-width:380px){.sf-navbar.sf-anonymous,.sf-navbar.sf-authenticated{padding-inline:8px;gap:6px}.sf-navbar .sf-logo>img{height:32px}.sf-language-switcher{width:66px}.sf-language-switcher select{padding-left:6px;padding-right:17px}.sf-language-switcher .language-switcher-chevron{right:4px;width:12px}.sf-anonymous .sf-header-actions,.sf-authenticated .sf-header-actions{gap:4px}.sf-anonymous .sf-icon-button,.sf-authenticated .sf-icon-button{width:24px}.sf-header-login{font-size:12px;padding-inline:8px}.sf-header-login>svg{display:none}.sf-authenticated .sf-navbar-brand{gap:6px}.sf-user-avatar,.sf-user-avatar>svg{width:30px;height:30px}.sf-balance-chip{font-size:12px;padding-inline:6px;min-width:48px}}
+
+/* Saved store appearance and content. */
+.sf-storefront{--sf-bg:var(--store-background,#f8f7fa);--sf-text:var(--store-text,#474454);--sf-brand:var(--store-text,#474454);--sf-link:var(--store-primary,#6055ff)}
+[data-theme=light] .sf-with-interior{--sf-text:var(--store-text,#474454)}
+[data-theme=dark] .sf-storefront{--sf-bg:#25293c;--sf-text:#d0cde4;--sf-brand:#d0cde4;--sf-link:color-mix(in srgb,var(--store-primary,#6055ff) 65%,#fff)}
+.sf-storefront .sf-button{background:linear-gradient(135deg,color-mix(in srgb,var(--store-primary,#6055ff) 90%,#fff),var(--store-primary,#6055ff));box-shadow:0 4px 15px color-mix(in srgb,var(--store-primary,#6055ff) 26%,transparent)}
+.sf-storefront .sf-button:hover{background:color-mix(in srgb,var(--store-primary,#6055ff) 90%,#000)}
+.sf-storefront .sf-currency,.sf-customer-nav>button:hover,.sf-customer-nav>button.sf-active,.sf-mobile-menu>button.sf-active{color:var(--sf-link)}
+.sf-product-card,.sf-tool-card{border-radius:var(--store-radius,20px)}
+.sf-logo{min-width:0;max-width:100%}.sf-logo>span{overflow:hidden;text-overflow:ellipsis;max-width:300px}.sf-logo>img{max-width:130px;flex-shrink:0}
+.sf-notice-body p,.sf-custom-announcement{white-space:pre-wrap;overflow-wrap:anywhere}.sf-notice-body a,.sf-guide-list a{overflow-wrap:anywhere}.sf-custom-announcement{min-height:0!important}
+.sf-account-image{height:160px;padding:12px 12px 0}.sf-account-image img{height:100%;width:100%;object-fit:contain}.sf-account-image .sf-image-unavailable{min-height:0;height:100%}.sf-account-tutorial{padding-inline:16px;font-size:14px;line-height:1.7}
+.sf-copyright{white-space:normal;overflow-wrap:anywhere}.sf-footer-main{flex-wrap:wrap}.sf-social-links{flex-wrap:wrap}.sf-social-links .sf-custom-footer-link{display:inline-flex;width:auto;gap:6px;font-size:14px;min-height:30px}.sf-social-links .sf-custom-footer-link>span{position:static;clip:auto;height:auto;width:auto;white-space:normal}.sf-demo-disclosure>div{flex-wrap:wrap;justify-content:flex-end}
+.sf-demo-disclosure,.sf-demo-disclosure button,.sf-with-interior .sf-demo-disclosure,.sf-with-interior .sf-demo-disclosure button{font-size:12px}.sf-demo-disclosure>span{min-width:0;overflow-wrap:anywhere}
+@media(min-width:1200px){.sf-storefront .sf-navbar,.sf-storefront .sf-container{max-width:min(var(--store-width,1392px),1092px)}}
+@media(min-width:1440px){.sf-storefront:not(.sf-with-interior) .sf-navbar,.sf-storefront:not(.sf-with-interior) .sf-container{max-width:var(--store-width,1392px)}}
+@media(max-width:1199.98px){.sf-logo>span{max-width:200px}}
+@media(max-width:767.98px){.sf-demo-disclosure>div{justify-content:center}.sf-copyright{max-width:100%}}
+@media(max-width:575.98px){.sf-navbar .sf-logo>img{max-width:44px}.sf-mobile-menu .sf-logo>span{max-width:190px;white-space:normal}.sf-mobile-menu .sf-logo>img{max-width:55px}.sf-social-links .sf-custom-footer-link{max-width:100%;overflow-wrap:anywhere}}
+
+.sf-account-details{padding:0 16px 12px;font-size:14px;line-height:1.7}.sf-account-details summary{cursor:pointer;color:var(--sf-link)}.sf-account-details p{white-space:pre-wrap;overflow-wrap:anywhere;margin:8px 0 0}

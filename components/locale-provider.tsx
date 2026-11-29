@@ -3,17 +3,20 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
 import { ChevronDown, Languages } from "lucide-react";
 import { isLanguage, LANGUAGE_STORAGE_KEY, localizeMessage, type Language } from "@/lib/i18n";
+import type { LocalizedText } from "@/lib/store-content";
 
 type LocaleContextValue = {
   language: Language;
   setLanguage: (language: Language) => void;
   t: (khmer: string, english: string) => string;
   translateMessage: (message: string) => string;
+  setCopyOverrides: (copy: Record<string, LocalizedText>) => void;
 };
 const LocaleContext = createContext<LocaleContextValue | null>(null);
 
 export function LocaleProvider({ children }: { children: ReactNode }) {
   const [language, updateLanguage] = useState<Language>("km");
+  const [copy, setCopyOverrides] = useState<Record<string, LocalizedText>>({});
   useEffect(() => {
     try { const saved = localStorage.getItem(LANGUAGE_STORAGE_KEY); if (isLanguage(saved)) updateLanguage(saved); } catch { /* Language selection also works without browser storage. */ }
     const sync = (event: StorageEvent) => {
@@ -28,9 +31,9 @@ export function LocaleProvider({ children }: { children: ReactNode }) {
     updateLanguage(next);
     try { localStorage.setItem(LANGUAGE_STORAGE_KEY, next); } catch { /* Keep the in-memory selection. */ }
   }, []);
-  const t = useCallback((khmer: string, english: string) => language === "en" ? english : khmer, [language]);
+  const t = useCallback((khmer: string, english: string) => copy[english]?.[language] || (language === "en" ? english : khmer), [language, copy]);
   const translateMessage = useCallback((message: string) => localizeMessage(message, language), [language]);
-  const value = useMemo(() => ({ language, setLanguage, t, translateMessage }), [language, setLanguage, t, translateMessage]);
+  const value = useMemo(() => ({ language, setLanguage, t, translateMessage, setCopyOverrides }), [language, setLanguage, t, translateMessage]);
   return <LocaleContext.Provider value={value}>{children}</LocaleContext.Provider>;
 }
 

@@ -15,3 +15,11 @@
 .reference-auth-toolbar{position:absolute;top:24px;left:32px;right:32px;display:flex;align-items:center;justify-content:space-between;gap:12px;z-index:2}.reference-auth-toolbar .reference-auth-back{position:static;min-width:0}.reference-auth-language{flex-shrink:0}.reference-auth-toolbar .reference-auth-back svg{flex-shrink:0}
 @media(max-width:575px){.reference-auth-toolbar{top:18px;left:24px;right:24px}.reference-auth-toolbar .reference-auth-back{font-size:14px;gap:6px}.reference-auth-screen{padding-top:94px}}
 @media(max-width:360px){.reference-auth-toolbar{left:16px;right:16px;gap:8px}.reference-auth-toolbar .reference-auth-back{font-size:13px}}
+
+/* The same saved brand appears on customer and owner entry. */
+.reference-auth-screen{--auth-background:var(--store-background,#f8f7fa);--auth-text:var(--store-text,#474454);--auth-lavender:color-mix(in srgb,var(--store-primary,#6055ff) 8%,var(--auth-background))}
+[data-theme=dark] .reference-auth-screen{--auth-background:#252735;--auth-text:#e2e1ed;--auth-lavender:#343147}
+.reference-auth-primary{background:var(--store-primary,#6055ff);box-shadow:0 2px 6px color-mix(in srgb,var(--store-primary,#6055ff) 30%,transparent)}.reference-auth-primary:hover,.reference-auth-primary:disabled:hover{background:color-mix(in srgb,var(--store-primary,#6055ff) 90%,#000)}
+.reference-auth-switch a,.reference-auth-back:hover,.reference-auth-demo>button:hover:not(:disabled){color:var(--store-primary,#6055ff)}
+.reference-auth-field input:focus{border-color:var(--store-primary,#6055ff);box-shadow:0 0 0 2px color-mix(in srgb,var(--store-primary,#6055ff) 15%,transparent)}
+.reference-auth-card{border-radius:var(--store-radius,20px)}.reference-auth-brand{height:auto;min-height:40px}.reference-auth-brand span{min-width:0;overflow-wrap:anywhere;text-align:center}.reference-auth-brand img{flex-shrink:0}

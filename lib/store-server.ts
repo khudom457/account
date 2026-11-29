@@ -1,7 +1,8 @@
 import { env } from "cloudflare:workers";
 import { getChatGPTUser, type ChatGPTUser } from "@/app/chatgpt-auth";
 import { getCustomerAuthState } from "./customer-auth";
-import type { Bootstrap, Product, StoreSettings, StoreUser, Order, Topup, StoreTransaction, Ticket } from "./store-types";
+import type { Bootstrap, Product, ProductTranslation, StoreSettings, StoreUser, Order, Topup, StoreTransaction, Ticket, InventoryItem, AdminAuditEntry } from "./store-types";
+import { resolveStoreContent, safeContentUrl, validateStoreContent } from "./store-content";
 import { INSERT_ORDER, RESERVE_INVENTORY, DEBIT_ORDER, RECORD_ORDER_TRANSACTION, REVIEW_TOPUP, CREDIT_TOPUP, RECORD_TOPUP_TRANSACTION } from "./store-queries";
 
 type Row = Record<string, unknown>;
@@ -31,11 +32,22 @@ function object(value: unknown, label = "Data"): Row {
 function parseArray(value: unknown): string[] {
   try { const parsed = JSON.parse(String(value ?? "[]")); return Array.isArray(parsed) ? parsed.map(String) : []; } catch { return []; }
 }
+function parseObject(value: unknown): Row {
+  try { const parsed = JSON.parse(String(value ?? "{}")); return parsed && typeof parsed === "object" && !Array.isArray(parsed) ? parsed as Row : {}; } catch { return {}; }
+}
+function auditStatement(user: StoreUser, action: string, targetId: string, summary: string, details: Row = {}): D1PreparedStatement {
+  return database().prepare("INSERT INTO store_admin_audit(id,actor_id,action,target_id,summary,details_json,created_at) VALUES(?,?,?,?,?,?,?)")
+    .bind(newId("audit"),user.id,action,targetId,summary,JSON.stringify(details),now());
+}
+function mapAudit(row: Row): AdminAuditEntry {
+  return {id:String(row.id),actorId:String(row.actor_id),actorName:String(row.actor_name??""),action:String(row.action),targetId:String(row.target_id),summary:String(row.summary),createdAt:String(row.created_at)};
+}
 function mapUser(row: Row): StoreUser {
   return { id: String(row.id), name: String(row.name), email: String(row.email), role: row.role === "admin" ? "admin" : "customer", balanceCents: Number(row.balance_cents), createdAt: String(row.created_at) };
 }
 function mapProduct(row: Row): Product {
-  return { id: String(row.id), name: String(row.name), kind: row.kind === "tool" ? "tool" : "account", region: String(row.region), priceCents: Number(row.price_cents), lifetimePriceCents: row.lifetime_price_cents === null ? null : Number(row.lifetime_price_cents), description: parseArray(row.description_json), details: String(row.details), stock: Number(row.stock ?? 0), active: Number(row.active) === 1, sortOrder: Number(row.sort_order), image: row.image ? String(row.image) : null };
+  const content = parseObject(row.content_json);
+  return { id: String(row.id), name: String(row.name), kind: row.kind === "tool" ? "tool" : "account", region: String(row.region), priceCents: Number(row.price_cents), lifetimePriceCents: row.lifetime_price_cents === null ? null : Number(row.lifetime_price_cents), description: parseArray(row.description_json), details: String(row.details), stock: Number(row.stock ?? 0), active: Number(row.active) === 1, sortOrder: Number(row.sort_order), image: row.image ? String(row.image) : null, hideImage:content.hideImage===true, hideTutorial:content.hideTutorial===true, translations: content.translations as Product["translations"] | undefined, tutorialUrl: typeof content.tutorialUrl === "string" ? content.tutorialUrl : undefined };
 }
 function mapOrder(row: Row): Order {
   return { id: String(row.id), userId: String(row.user_id), userName: String(row.user_name ?? ""), email: String(row.email ?? ""), productId: String(row.product_id), productName: String(row.product_name), productKind: row.product_kind === "tool" ? "tool" : "account", unitPriceCents: Number(row.unit_price_cents), quantity: Number(row.quantity), totalCents: Number(row.total_cents), status: row.status === "cancelled" ? "cancelled" : row.status === "pending" ? "pending" : "completed", delivery: parseArray(row.delivery_json), createdAt: String(row.created_at) };
@@ -50,7 +62,7 @@ export const defaultSettings: StoreSettings = {
   storeName: "SOAHOEM.COM",
   announcement: "សូមស្វាគមន៍មកកាន់ហាងរបស់យើង។ ជ្រើសរើសផលិតផល ពិនិត្យតម្លៃ និងបញ្ជាទិញបានយ៉ាងងាយស្រួល។",
   notice: "នេះជាហាងសាកល្បង។ សមតុល្យ ស្តុក និងលេខកូដទាំងអស់សម្រាប់ការសាកល្បងប៉ុណ្ណោះ។ មិនមានការទូទាត់ប្រាក់ពិតទេ។",
-  supportTelegram: "", paymentName: "", paymentAccount: "", paymentQrUrl: "", demoMode: true,
+  supportTelegram: "", paymentName: "", paymentAccount: "", paymentQrUrl: "", demoMode: true, content: resolveStoreContent(),
 };
 const seeds = [
   { id: "kh-01", name: "Facebook Account ខ្មែរ (KH)", kind: "account", region: "KH", price: 25, stock: 68, lines: ["Format: UID | Password | 2FA | Cookie", "Email not included", "Cambodia account category", "Demo inventory for testing delivery"] },
@@ -80,7 +92,7 @@ async function readSettings(): Promise<StoreSettings> {
   const row = await database().prepare("SELECT value FROM store_settings WHERE key='store'").first<Row>();
   let value: Row = {};
   try { value = JSON.parse(String(row?.value ?? "{}")); } catch { /* Safe defaults */ }
-  return { ...defaultSettings, ...value, demoMode: true } as StoreSettings;
+  return { ...defaultSettings, ...value, content:resolveStoreContent(value.content as StoreSettings["content"]), demoMode: true } as StoreSettings;
 }
 async function ensureUser(identity: ChatGPTUser): Promise<StoreUser> {
   const db = database();
@@ -130,8 +142,9 @@ export async function getBootstrap(): Promise<Bootstrap> {
       db.prepare(ordersQuery+" ORDER BY o.created_at DESC LIMIT 500"),
       db.prepare(topupsQuery+" ORDER BY t.created_at DESC LIMIT 500"),
       db.prepare(ticketsQuery+" ORDER BY t.created_at DESC LIMIT 500"),
+      db.prepare("SELECT a.*,u.name AS actor_name FROM store_admin_audit a JOIN store_users u ON u.id=a.actor_id ORDER BY a.created_at DESC,a.id DESC LIMIT 200"),
     ]);
-    result.admin={users:adminRows[0].results.map(mapUser),orders:adminRows[1].results.map(mapOrder),topups:adminRows[2].results.map(mapTopup),tickets:adminRows[3].results.map(mapTicket)};
+    result.admin={users:adminRows[0].results.map(mapUser),orders:adminRows[1].results.map(mapOrder),topups:adminRows[2].results.map(mapTopup),tickets:adminRows[3].results.map(mapTicket),audit:adminRows[4].results.map(mapAudit)};
   }
   return result;
 }
@@ -172,7 +185,7 @@ async function createOrder(user: StoreUser, input: Row): Promise<unknown> {
   return {id:saved.id,replayed:saved.id!==id,order:order ? mapOrder(order) : null};
 }
 
-async function saveProduct(input: Row): Promise<unknown> {
+async function saveProduct(input: Row, user: StoreUser): Promise<unknown> {
   const db=database();
   const data=object(input.product,"Product");
   const id=data.id ? text(data.id,"Product ID",100) : newId("prod");
@@ -191,12 +204,41 @@ async function saveProduct(input: Row): Promise<unknown> {
   const sort=integer(merged.sortOrder??100,"Sort order",0,10000);
   if(typeof merged.active!=="boolean") throw new StoreError("Active must be true or false.");
   let image:string|null=null;
-  if(merged.image) {image=text(merged.image,"Image URL",1000);if(!/^https:\/\//i.test(image) && !/^\/[a-zA-Z0-9/_\.\-]+$/.test(image)) throw new StoreError("Use an HTTPS image URL or a local asset path.");}
-  await db.prepare("INSERT INTO store_products(id,name,kind,region,price_cents,lifetime_price_cents,description_json,details,active,sort_order,image) VALUES(?,?,?,?,?,?,?,?,?,?,?) ON CONFLICT(id) DO UPDATE SET name=excluded.name,kind=excluded.kind,region=excluded.region,price_cents=excluded.price_cents,lifetime_price_cents=excluded.lifetime_price_cents,description_json=excluded.description_json,details=excluded.details,active=excluded.active,sort_order=excluded.sort_order,image=excluded.image").bind(id,name,kind,region,price,lifetime,JSON.stringify(lines),details,merged.active?1:0,sort,image).run();
+  if(merged.image!==null && merged.image!==undefined) {
+    const value=text(merged.image,"Image URL",1000,0);
+    if(value && !safeContentUrl(value,false)) throw new StoreError("Use an HTTPS image URL or a local asset path.");
+    image=value||null;
+  }
+  const translations: Product["translations"] = {};
+  if(merged.translations!==undefined) {
+    const values=object(merged.translations,"Product translations");
+    for(const language of ["km","en"] as const) {
+      if(values[language]===undefined) continue;
+      const translation=object(values[language],"Product translation");
+      const next:ProductTranslation={};
+      if(translation.name!==undefined) next.name=text(translation.name,"Translated product name",150,0);
+      if(translation.details!==undefined) next.details=text(translation.details,"Translated product details",5000,0);
+      if(translation.description!==undefined) {
+        if(!Array.isArray(translation.description)||translation.description.length>12) throw new StoreError("Use at most 12 description lines.");
+        next.description=translation.description.map((line:unknown)=>text(line,"Translated description",300));
+      }
+      translations[language]=next;
+    }
+  }
+  const tutorialUrl=text(merged.tutorialUrl??"","Tutorial URL",1000,0);
+  if(!safeContentUrl(tutorialUrl)) throw new StoreError("Use an HTTPS URL or a local path.");
+  if(merged.hideImage!==undefined && typeof merged.hideImage!=="boolean") throw new StoreError("Hide image must be true or false.");
+  const hideImage=merged.hideImage===true;
+  if(merged.hideTutorial!==undefined && typeof merged.hideTutorial!=="boolean") throw new StoreError("Hide tutorial must be true or false.");
+  const hideTutorial=merged.hideTutorial===true;
+  await db.batch([
+    db.prepare("INSERT INTO store_products(id,name,kind,region,price_cents,lifetime_price_cents,description_json,details,active,sort_order,image,content_json) VALUES(?,?,?,?,?,?,?,?,?,?,?,?) ON CONFLICT(id) DO UPDATE SET name=excluded.name,kind=excluded.kind,region=excluded.region,price_cents=excluded.price_cents,lifetime_price_cents=excluded.lifetime_price_cents,description_json=excluded.description_json,details=excluded.details,active=excluded.active,sort_order=excluded.sort_order,image=excluded.image,content_json=excluded.content_json").bind(id,name,kind,region,price,lifetime,JSON.stringify(lines),details,merged.active?1:0,sort,image,JSON.stringify({translations,tutorialUrl,hideImage,hideTutorial})),
+    auditStatement(user,"admin.product.save",id,`${old ? "Updated" : "Created"} product: ${name}`),
+  ]);
   return {id};
 }
 
-async function saveSettings(input: Row): Promise<void> {
+async function saveSettings(input: Row, user: StoreUser): Promise<void> {
   const incoming=object(input.settings,"Settings");
   if(incoming.demoMode !== undefined && incoming.demoMode!==true) throw new StoreError("This store is in demonstration mode. Live payments and live inventory require a separate setup.");
   const next={...await readSettings()};
@@ -212,11 +254,89 @@ async function saveSettings(input: Row): Promise<void> {
   if(incoming.paymentAccount!==undefined) next.paymentAccount=text(incoming.paymentAccount,"Payment account",100,0);
   if(incoming.paymentQrUrl!==undefined) {
     const value=text(incoming.paymentQrUrl,"QR image URL",1000,0);
-    if(value && !/^https:\/\//i.test(value)) throw new StoreError("Use an HTTPS QR image URL.");
+    if(value && !safeContentUrl(value,false)) throw new StoreError("Use an HTTPS QR image URL or a local asset path.");
     next.paymentQrUrl=value;
   }
+  if(incoming.content!==undefined) {
+    try { next.content=validateStoreContent(incoming.content); } catch(error) {throw new StoreError(error instanceof Error ? error.message : "Store content is invalid.");}
+  }
   next.demoMode=true;
-  await database().prepare("UPDATE store_settings SET value=? WHERE key='store'").bind(JSON.stringify(next)).run();
+  await database().batch([
+    database().prepare("UPDATE store_settings SET value=? WHERE key='store'").bind(JSON.stringify(next)),
+    auditStatement(user,"admin.settings.save","store","Updated store settings and content"),
+  ]);
+}
+
+function operationKey(user: StoreUser, value: unknown): string {
+  const requestId=text(value,"Request ID",100,8);
+  if(!/^[A-Za-z0-9_-]+$/.test(requestId)) throw new StoreError("Use letters, numbers, underscores or hyphens in the request ID.");
+  return `admin:${user.id}:${requestId}`;
+}
+function checkReplay(row: Row, action: string, targetId: string, details: Row): void {
+  if(row.action!==action || row.target_id!==targetId || JSON.stringify(parseObject(row.details_json))!==JSON.stringify(details)) throw new StoreError("This request ID was already used for a different change.",409);
+}
+async function listInventory(input: Row): Promise<{items:InventoryItem[];total:number;offset:number;limit:number}> {
+  const db=database(), productId=text(input.productId,"Product",100);
+  if(!await db.prepare("SELECT id FROM store_products WHERE id=?").bind(productId).first()) throw new StoreError("Product not found.",404);
+  const status=input.status??"available";
+  if(status!=="available"&&status!=="delivered"&&status!=="all") throw new StoreError("Choose available, delivered or all inventory.");
+  const limit=integer(input.limit??100,"Page size",1,100), offset=integer(input.offset??0,"Offset",0,1000000);
+  const where="WHERE product_id=?"+(status==="available"?" AND order_id IS NULL":status==="delivered"?" AND order_id IS NOT NULL":"");
+  const results=await db.batch<Row>([
+    db.prepare(`SELECT * FROM store_inventory ${where} ORDER BY created_at DESC,id DESC LIMIT ? OFFSET ?`).bind(productId,limit,offset),
+    db.prepare(`SELECT COUNT(*) AS n FROM store_inventory ${where}`).bind(productId),
+  ]);
+  return {items:results[0].results.map(row=>({id:String(row.id),productId:String(row.product_id),content:String(row.content),orderId:row.order_id?String(row.order_id):null,createdAt:String(row.created_at)})),total:Number(results[1].results[0]?.n??0),offset,limit};
+}
+async function adjustWallet(user: StoreUser, input: Row): Promise<{balanceCents:number;replayed:boolean}> {
+  const db=database(), targetId=text(input.userId,"Customer",100);
+  const amountCents=integer(input.amountCents,"Adjustment in cents",-1000000,1000000);
+  if(amountCents===0) throw new StoreError("The adjustment must be greater or less than zero.");
+  const reason=text(input.reason,"Reason",500,3), key=operationKey(user,input.requestId), action="admin.wallet.adjust", details={amountCents,reason};
+  const existing=await db.prepare("SELECT * FROM store_admin_audit WHERE request_key=?").bind(key).first<Row>();
+  if(existing) {
+    checkReplay(existing,action,targetId,details);
+    const row=await db.prepare("SELECT balance_cents FROM store_users WHERE id=?").bind(targetId).first<Row>();
+    return {balanceCents:Number(row?.balance_cents??0),replayed:true};
+  }
+  const id=newId("audit"), at=now();
+  const results=await db.batch([
+    db.prepare("INSERT OR IGNORE INTO store_admin_audit(id,actor_id,action,target_id,summary,details_json,request_key,created_at) SELECT ?,?,?,?,?,?,?,? WHERE EXISTS(SELECT 1 FROM store_users WHERE id=? AND role='customer' AND balance_cents+? BETWEEN 0 AND 1000000000)")
+      .bind(id,user.id,action,targetId,`Adjusted demo wallet ${amountCents>0?"+":""}${(amountCents/100).toFixed(2)} USD: ${reason}`,JSON.stringify(details),key,at,targetId,amountCents),
+    db.prepare("UPDATE store_users SET balance_cents=balance_cents+? WHERE id=? AND EXISTS(SELECT 1 FROM store_admin_audit WHERE id=?)").bind(amountCents,targetId,id),
+    db.prepare("INSERT INTO store_transactions(id,user_id,type,amount_cents,description,created_at) SELECT ?,?,'admin_adjustment',?,?,? WHERE EXISTS(SELECT 1 FROM store_admin_audit WHERE id=?)").bind(`adjust_${id}`,targetId,amountCents,`Demo wallet adjustment: ${reason}`,at,id),
+  ]);
+  const saved=await db.prepare("SELECT * FROM store_admin_audit WHERE request_key=?").bind(key).first<Row>();
+  if(!saved) {
+    const customer=await db.prepare("SELECT id,role FROM store_users WHERE id=?").bind(targetId).first<Row>();
+    if(!customer||customer.role!=="customer") throw new StoreError("Customer not found.",404);
+    throw new StoreError("The adjustment would make the balance negative or exceed the wallet limit.",409);
+  }
+  checkReplay(saved,action,targetId,details);
+  const balance=await db.prepare("SELECT balance_cents FROM store_users WHERE id=?").bind(targetId).first<Row>();
+  return {balanceCents:Number(balance?.balance_cents??0),replayed:!results[0].meta.changes};
+}
+async function refundOrder(user: StoreUser, input: Row): Promise<{replayed:boolean}> {
+  const db=database(), targetId=text(input.id,"Order",100), reason=text(input.reason,"Reason",500,3);
+  const key=operationKey(user,input.requestId), action="admin.order.refund", details={reason};
+  const existing=await db.prepare("SELECT * FROM store_admin_audit WHERE request_key=?").bind(key).first<Row>();
+  if(existing) {checkReplay(existing,action,targetId,details);return {replayed:true};}
+  const id=newId("audit"),at=now();
+  const results=await db.batch([
+    db.prepare("INSERT OR IGNORE INTO store_admin_audit(id,actor_id,action,target_id,summary,details_json,request_key,created_at) SELECT ?,?,?,?,?,?,?,? WHERE EXISTS(SELECT 1 FROM store_orders o JOIN store_users u ON u.id=o.user_id WHERE o.id=? AND o.status='completed' AND u.balance_cents+o.total_cents<=1000000000 AND EXISTS(SELECT 1 FROM store_transactions t WHERE t.id='purchase_'||o.id AND t.user_id=o.user_id AND t.amount_cents=-o.total_cents) AND NOT EXISTS(SELECT 1 FROM store_transactions t WHERE t.id='refund_'||o.id))")
+      .bind(id,user.id,action,targetId,`Cancelled and refunded demo order: ${reason}`,JSON.stringify(details),key,at,targetId),
+    db.prepare("UPDATE store_orders SET status='cancelled' WHERE id=? AND EXISTS(SELECT 1 FROM store_admin_audit WHERE id=?)").bind(targetId,id),
+    db.prepare("UPDATE store_users SET balance_cents=balance_cents+(SELECT total_cents FROM store_orders WHERE id=?) WHERE id=(SELECT user_id FROM store_orders WHERE id=?) AND EXISTS(SELECT 1 FROM store_admin_audit WHERE id=?)").bind(targetId,targetId,id),
+    db.prepare("INSERT INTO store_transactions(id,user_id,type,amount_cents,description,created_at) SELECT 'refund_'||o.id,o.user_id,'refund',o.total_cents,?,? FROM store_orders o WHERE o.id=? AND EXISTS(SELECT 1 FROM store_admin_audit WHERE id=?)").bind(`Demo order refund: ${reason}`,at,targetId,id),
+  ]);
+  const saved=await db.prepare("SELECT * FROM store_admin_audit WHERE request_key=?").bind(key).first<Row>();
+  if(!saved) {
+    if(!await db.prepare("SELECT id FROM store_orders WHERE id=?").bind(targetId).first()) throw new StoreError("Order not found.",404);
+    throw new StoreError("This order cannot be refunded or has already been refunded.",409);
+  }
+  checkReplay(saved,action,targetId,details);
+  // Delivered records intentionally remain assigned so they cannot be sold again.
+  return {replayed:!results[0].meta.changes};
 }
 
 export async function mutateStore(payload: unknown): Promise<unknown> {
@@ -247,10 +367,24 @@ export async function mutateStore(payload: unknown): Promise<unknown> {
       await db.prepare("INSERT INTO store_tickets(id,user_id,subject,message,status,reply,created_at) VALUES(?,?,?,?,'open','',?)").bind(id,user.id,text(input.subject,"Subject",150),text(input.message,"Message",5000,3),now()).run();
       return {id};
     }
-    case "admin.product.save": return saveProduct(input);
+    case "admin.product.save": return saveProduct(input,user);
     case "admin.product.archive": {
-      const result=await db.prepare("UPDATE store_products SET active=0 WHERE id=?").bind(text(input.productId,"Product",100)).run();
-      if(!result.meta.changes) throw new StoreError("Product not found.",404);
+      const id=text(input.productId,"Product",100);
+      const result=await db.batch([
+        db.prepare("UPDATE store_products SET active=0 WHERE id=?").bind(id),
+        db.prepare("INSERT INTO store_admin_audit(id,actor_id,action,target_id,summary,created_at) SELECT ?,?,'admin.product.archive',id,'Archived product: '||name,? FROM store_products WHERE id=?").bind(newId("audit"),user.id,now(),id),
+      ]);
+      if(!result[0].meta.changes) throw new StoreError("Product not found.",404);
+      return {};
+    }
+    case "admin.inventory.list": return listInventory(input);
+    case "admin.inventory.remove": {
+      const id=text(input.id,"Inventory item",100), at=now();
+      const result=await db.batch([
+        db.prepare("INSERT INTO store_admin_audit(id,actor_id,action,target_id,summary,created_at) SELECT ?,?,'admin.inventory.remove',id,'Removed unsold inventory from product '||product_id,? FROM store_inventory WHERE id=? AND order_id IS NULL").bind(newId("audit"),user.id,at,id),
+        db.prepare("DELETE FROM store_inventory WHERE id=? AND order_id IS NULL").bind(id),
+      ]);
+      if(!result[1].meta.changes) throw new StoreError("This inventory item was already delivered or no longer exists.",409);
       return {};
     }
     case "admin.inventory.add": {
@@ -261,11 +395,26 @@ export async function mutateStore(payload: unknown): Promise<unknown> {
       if(items.some(item=>!item.startsWith("DEMO-"))) throw new StoreError("This demonstration store accepts inventory beginning with DEMO- only. Do not enter real credentials.");
       const at=now();let added=0;
       for(let offset=0;offset<items.length;offset+=50) {
-        const result=await db.batch(items.slice(offset,offset+50).map(content=>db.prepare("INSERT OR IGNORE INTO store_inventory(id,product_id,content,order_id,created_at) VALUES(?,?,?,NULL,?)").bind(newId("inv"),productId,content,at)));
-        added+=result.reduce((total,row)=>total+Number(row.meta.changes??0),0);
+        const chunk=items.slice(offset,offset+50).map(content=>({id:newId("inv"),content}));
+        const statements=chunk.map(item=>db.prepare("INSERT OR IGNORE INTO store_inventory(id,product_id,content,order_id,created_at) VALUES(?,?,?,NULL,?)").bind(item.id,productId,item.content,at));
+        statements.push(db.prepare(`INSERT INTO store_admin_audit(id,actor_id,action,target_id,summary,created_at) SELECT ?,?,'admin.inventory.add',?,'Imported '||COUNT(*)||' demo inventory item(s)',? FROM store_inventory WHERE id IN (${chunk.map(()=>"?").join(",")}) HAVING COUNT(*)>0`).bind(newId("audit"),user.id,productId,at,...chunk.map(item=>item.id)));
+        const result=await db.batch(statements);
+        added+=result.slice(0,chunk.length).reduce((total,row)=>total+Number(row.meta.changes??0),0);
       }
       return {added,duplicates:items.length-added};
     }
+    case "admin.customer.save": {
+      if(["role","email","balanceCents","password","authProvider"].some(key=>Object.prototype.hasOwnProperty.call(input,key))) throw new StoreError("Only the customer's display name can be changed here.");
+      const id=text(input.userId,"Customer",100), name=text(input.name,"Name",100);
+      const result=await db.batch([
+        db.prepare("INSERT INTO store_admin_audit(id,actor_id,action,target_id,summary,created_at) SELECT ?,?,'admin.customer.save',id,'Updated customer display name',? FROM store_users WHERE id=? AND role='customer'").bind(newId("audit"),user.id,now(),id),
+        db.prepare("UPDATE store_users SET name=? WHERE id=? AND role='customer'").bind(name,id),
+      ]);
+      if(!result[1].meta.changes) throw new StoreError("Customer not found.",404);
+      return {};
+    }
+    case "admin.wallet.adjust": return adjustWallet(user,input);
+    case "admin.order.refund": return refundOrder(user,input);
     case "admin.topup.review": {
       const id=text(input.id,"Request",100);
       const status=input.status;
@@ -276,6 +425,7 @@ export async function mutateStore(payload: unknown): Promise<unknown> {
         db.prepare(REVIEW_TOPUP).bind(status,note,token,user.id,id),
         db.prepare(CREDIT_TOPUP).bind(id,token,id,token),
         db.prepare(RECORD_TOPUP_TRANSACTION).bind(`topup_${id}`,now(),id,token),
+        db.prepare("INSERT INTO store_admin_audit(id,actor_id,action,target_id,summary,created_at) SELECT ?,?,'admin.topup.review',id,?,? FROM store_topups WHERE id=? AND review_token=?").bind(newId("audit"),user.id,`${status==='approved'?'Approved':'Rejected'} demo top-up request`,now(),id,token),
       ]);
       if(!result[0].meta.changes) throw new StoreError("This request was already reviewed or no longer exists.",409);
       return {};
@@ -284,11 +434,15 @@ export async function mutateStore(payload: unknown): Promise<unknown> {
       const id=text(input.id,"Ticket",100);
       const status=input.status??"closed";
       if(status!=="open" && status!=="closed") throw new StoreError("Choose open or closed.");
-      const result=await db.prepare("UPDATE store_tickets SET reply=?,status=? WHERE id=?").bind(text(input.reply,"Reply",5000),status,id).run();
-      if(!result.meta.changes) throw new StoreError("Ticket not found.",404);
+      const reply=text(input.reply,"Reply",5000);
+      const result=await db.batch([
+        db.prepare("UPDATE store_tickets SET reply=?,status=? WHERE id=?").bind(reply,status,id),
+        db.prepare("INSERT INTO store_admin_audit(id,actor_id,action,target_id,summary,created_at) SELECT ?,?,'admin.ticket.reply',id,?,? FROM store_tickets WHERE id=?").bind(newId("audit"),user.id,`Replied to support ticket (${status})`,now(),id),
+      ]);
+      if(!result[0].meta.changes) throw new StoreError("Ticket not found.",404);
       return {};
     }
-    case "admin.settings.save": await saveSettings(input);return {};
+    case "admin.settings.save": await saveSettings(input,user);return {};
     default: throw new StoreError("Unknown store action.",404);
   }
 }

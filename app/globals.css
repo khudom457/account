@@ -17,15 +17,15 @@ button:focus-visible, a:focus-visible, input:focus-visible, textarea:focus-visib
 ::selection { background: #dcd7ff; color: #322978; }
 
 .soahoem-app {
-  --bg: #f8f7fa;
+  --bg: var(--store-background, #f8f7fa);
   --surface: #ffffff;
   --surface-soft: #f5f4f8;
-  --text: #494757;
+  --text: var(--store-text, #494757);
   --muted: #8a879a;
   --line: #e9e7ee;
-  --primary: #7367f0;
-  --primary-hover: #6357df;
-  --primary-soft: #eeeafb;
+  --primary: var(--store-primary, #7367f0);
+  --primary-hover: color-mix(in srgb, var(--primary) 88%, #000);
+  --primary-soft: color-mix(in srgb, var(--primary) 12%, white);
   --green: #238d66;
   --green-soft: #e7f5ed;
   --blue: #2994c6;

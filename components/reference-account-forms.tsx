@@ -4,6 +4,7 @@ import { useEffect, useRef, useState, type FormEvent } from "react";
 import { Send, Loader2, Eye, EyeOff } from "lucide-react";
 import type { Bootstrap } from "@/lib/store-types";
 import { money } from "@/lib/store-types";
+import { contentText, resolveStoreContent, safeContentUrl } from "@/lib/store-content";
 import { useLocale } from "@/components/locale-provider";
 import "@/app/reference-account-forms.css";
 
@@ -38,15 +39,22 @@ function useFormFeedback() {
   return (message: string) => messages[message] ? t(messages[message], message) : translateMessage(message);
 }
 
-function PaymentBrand() {
+function PaymentBrand({ src }: { src: string }) {
   const [failed, setFailed] = useState(false);
-  return failed
+  useEffect(() => setFailed(false), [src]);
+  return failed || !safeContentUrl(src, false)
     ? <span className="raf-bank-fallback" aria-label="ABA KHQR">ABA<span>KHQR</span></span>
-    : <img className="raf-bank-image" src="https://soahoem.com/assets/img/icons/aba-khqr.png" width={40} height={40} alt="ABA KHQR" onError={() => setFailed(true)} />;
+    : <img className="raf-bank-image" src={src} width={40} height={40} alt="ABA KHQR" onError={() => setFailed(true)} />;
 }
 
 export function ReferenceDeposit({ data, mutate, busy }: ReferenceAccountFormProps) {
   const { language, t, translateMessage } = useLocale();
+  const content = resolveStoreContent(data.settings.content);
+  const help = contentText(content.pages.depositHelp, language);
+  const telegram = data.settings.supportTelegram ? (data.settings.supportTelegram.startsWith("https://") ? data.settings.supportTelegram : `https://t.me/${data.settings.supportTelegram.replace(/^@/, "")}`) : "";
+  const contactLinks = content.footer.links.filter(link => link.id === "facebook" || (link.id === "telegram" && !telegram));
+  const [qrFailed, setQrFailed] = useState(false);
+  useEffect(() => setQrFailed(false), [data.settings.paymentQrUrl]);
   const feedback = useFormFeedback();
   const [amount, setAmount] = useState("");
   const [error, setError] = useState("");
@@ -87,9 +95,10 @@ export function ReferenceDeposit({ data, mutate, busy }: ReferenceAccountFormPro
           <input className="raf-input" id="raf-topup-amount" type="number" inputMode="decimal" min="1" max="10000" step="0.01" placeholder={t("ចំនួនទឹកប្រាក់ដែលត្រូវបញ្ចូល", "Top Up Amount")} value={amount} onChange={event => { setAmount(event.target.value); setError(""); setSuccess(""); }} required disabled={locked} />
           <h3 className="raf-method-title">{t("វិធីទូទាត់", "Payment Methods")}</h3>
           <div className="raf-payment-method" aria-label={t("រូបភាពសាកល្បងវិធីទូទាត់ ABA KHQR", "ABA KHQR payment method visual preview")}>
-            <PaymentBrand />
+            <PaymentBrand src={content.footer.bankImageUrl} />
             <div><strong>{t("ស្កេនដើម្បីទូទាត់តាមកម្មវិធីធនាគារ។", "Scan to pay with any banking app.")}</strong><span>{t("គាំទ្រតែធនាគារនៅកម្ពុជា", "Supports Cambodian banks only")}</span></div>
           </div>
+          {(data.settings.paymentName || data.settings.paymentAccount || data.settings.paymentQrUrl) && <div className="raf-payment-details"><strong>{t("ព័ត៌មានទូទាត់របស់ហាង", "Store payment details")}</strong><dl>{data.settings.paymentName && <div><dt>{t("ឈ្មោះគណនី", "Account name")}</dt><dd>{data.settings.paymentName}</dd></div>}{data.settings.paymentAccount && <div><dt>{t("លេខគណនី", "Account number")}</dt><dd>{data.settings.paymentAccount}</dd></div>}</dl>{data.settings.paymentQrUrl && safeContentUrl(data.settings.paymentQrUrl, false) && !qrFailed && <img src={data.settings.paymentQrUrl} alt={t("រូបភាព QR របស់ហាង", "Store QR image")} onError={() => setQrFailed(true)} />}<p>{t("បង្ហាញព័ត៌មានប៉ុណ្ណោះ។ មិនមានការទទួល ឬផ្ទៀងផ្ទាត់ការទូទាត់ប្រាក់ពិតទេ។", "For display only. Real payments are not received or verified.")}</p></div>}
           <div className="raf-pay-row"><button className="raf-primary raf-pay-button" type="submit" disabled={locked}>{locked && <Loader2 className="raf-spin" size={15} />}{t("ទូទាត់ឥឡូវ", "Pay Now")}</button><small>{t("សមតុល្យសាកល្បងប៉ុណ្ណោះ · មិនមានការទូទាត់ប្រាក់ពិត", "Demo credit only · No real payment")}</small></div>
           {error && <p className="raf-feedback raf-feedback-error" role="alert">{feedback(error)}</p>}
           {success && <p className="raf-feedback raf-feedback-success" role="status">{feedback(success)}</p>}
@@ -104,7 +113,8 @@ export function ReferenceDeposit({ data, mutate, busy }: ReferenceAccountFormPro
             <li>{t("ចុច «ទូទាត់ឥឡូវ» ដើម្បីស្នើសុំសមតុល្យសាកល្បង ហើយរង់ចាំអ្នកគ្រប់គ្រងអនុម័ត។", "Select Pay Now to request demo credit, then wait for administrator approval.")}</li>
             <li>{t("ការដាក់ប្រាក់អប្បបរមា៖ USD 1", "Minimum deposit: USD 1")}</li>
           </ul>
-          <div className="raf-contact-support"><strong>{t("ទាក់ទងផ្នែកជំនួយ", "Contact Support")}</strong><div className="raf-contact-links"><p><svg width="21" height="21" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 2C6.477 2 2 6.477 2 12c0 4.991 3.657 9.128 8.438 9.878v-6.987h-2.54V12h2.54V9.797c0-2.506 1.492-3.89 3.777-3.89 1.094 0 2.238.195 2.238.195v2.46h-1.26c-1.243 0-1.63.771-1.63 1.562V12h2.773l-.443 2.89h-2.33v6.988C18.343 21.128 22 16.991 22 12c0-5.523-4.477-10-10-10z" /></svg><span>Facebook: <a href="https://www.facebook.com/soahoemkh/" target="_blank" rel="noopener noreferrer">Soa Hoem</a></span></p><p><Send size={20} fill="currentColor" /><span>Telegram: <a href="https://t.me/soahoemmmo" target="_blank" rel="noopener noreferrer">Soa Hoem</a></span></p></div></div>
+          {help && <p className="raf-custom-help">{help}</p>}
+          {(contactLinks.length > 0 || telegram) && <div className="raf-contact-support"><strong>{t("ទាក់ទងផ្នែកជំនួយ", "Contact Support")}</strong><div className="raf-contact-links">{contactLinks.map(link => safeContentUrl(link.url, false) && <p key={link.id}><Send size={20} /><a href={link.url} target="_blank" rel="noopener noreferrer">{contentText(link.label, language)}</a></p>)}{telegram && safeContentUrl(telegram, false) && <p><Send size={20} /><a href={telegram} target="_blank" rel="noopener noreferrer">{t("ទំនាក់ទំនងតាម Telegram", "Contact us on Telegram")}</a></p>}</div></div>}
         </div>
       </aside>
     </section>

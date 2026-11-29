@@ -127,3 +127,10 @@
 @media(max-width:575px){.reference-profile .raf-input{min-height:43px;font-size:16px}.raf-password-input>button{top:5.5px}.raf-profile-body .raf-label{line-height:1.7}.raf-password-form{gap:15px}.raf-profile-body>h3{font-size:14px}}
 
 html[lang='km'] .reference-account-forms h2,html[lang='km'] .reference-account-forms h3{line-height:1.65}html[lang='km'] .raf-history-heading>span{line-height:1.7}
+
+/* Saved payment presentation never changes the demo payment workflow. */
+.raf-payment-details{margin-top:18px;padding:16px;border:1px solid var(--sf-border,#e6e6e8);border-radius:8px;background:var(--sf-card,#fff);overflow-wrap:anywhere;font-size:14px}
+.raf-payment-details>strong{display:block;margin-bottom:8px}.raf-payment-details dl{margin:0}.raf-payment-details dl>div{display:flex;justify-content:space-between;gap:12px;padding:4px 0}.raf-payment-details dt{color:var(--sf-muted,#6d6b77)}.raf-payment-details dd{margin:0;text-align:right}.raf-payment-details>img{display:block;max-width:190px;width:100%;max-height:240px;object-fit:contain;margin:14px auto}.raf-payment-details>p{font-size:13px;line-height:1.7;color:var(--sf-muted,#6d6b77);margin:10px 0 0}
+.raf-custom-help{white-space:pre-wrap;overflow-wrap:anywhere;font-size:14px;line-height:1.8}.raf-contact-links a{overflow-wrap:anywhere}
+.reference-account-forms .raf-primary{background:var(--store-primary,#6055ff)}.reference-account-forms .raf-primary:hover:not(:disabled){background:color-mix(in srgb,var(--store-primary,#6055ff) 90%,#000)}
+.reference-account-forms .raf-input:focus{border-color:var(--store-primary,#6055ff)}

@@ -55,3 +55,5 @@
 .sf-tool-detail>h1,.sf-detail-description>h2,.sf-detail-purchase>h2{overflow-wrap:anywhere}
 .sf-plan-box>span{text-align:center}
 .sf-storefront[data-language=en] .sf-detail-purchase>h2,.sf-storefront[data-language=en] .sf-license-demo{font-family:'Public Sans','Noto Sans Khmer',sans-serif}
+
+.sf-editable-description{white-space:pre-wrap;overflow-wrap:anywhere}.sf-custom-tutorial{margin-block:20px;font-size:16px}.sf-detail-purchase .sf-pay-now{background:var(--store-primary,#6055ff)}.sf-detail-purchase .sf-pay-now:hover:not(:disabled){background:color-mix(in srgb,var(--store-primary,#6055ff) 90%,#000)}.sf-plan-label input:checked+.sf-plan-box{border-color:var(--store-primary,#6055ff);color:var(--store-primary,#6055ff)}

@@ -15,6 +15,13 @@
       "when": 1795924109557,
       "tag": "0001_careless_wallow",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "6",
+      "when": 1795929160192,
+      "tag": "0002_perfect_agent_brand",
+      "breakpoints": true
     }
   ]
 }

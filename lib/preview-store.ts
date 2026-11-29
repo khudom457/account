@@ -228,7 +228,7 @@ export function applyPreview(source: Bootstrap, input: any): { data: Bootstrap; 
       requireAdmin(data);
       const settings = input.settings;
       if (!settings || typeof settings !== "object") throw new Error("Enter the store settings.");
-      const editable: (keyof Omit<StoreSettings, "demoMode">)[] = ["storeName", "announcement", "notice", "supportTelegram", "paymentName", "paymentAccount", "paymentQrUrl"];
+      const editable = ["storeName", "announcement", "notice", "supportTelegram", "paymentName", "paymentAccount", "paymentQrUrl"] as const;
       for (const key of editable) {
         if (settings[key] !== undefined) {
           if (typeof settings[key] !== "string") throw new Error("Store settings must be text.");

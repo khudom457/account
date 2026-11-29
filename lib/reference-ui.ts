@@ -4,8 +4,8 @@ type Language = "km" | "en";
 type LocalizedText = { km: string; en: string };
 const text = (km: string, en: string): LocalizedText => ({ km, en });
 
-// Translate only exact imported defaults. An administrator's changed fields
-// stay in the language in which they were entered.
+// Exact seed defaults keep their original presentation, while explicit saved
+// translations always take priority over reference copy.
 const warranty = text(
   "💜 ប្ដូរគណនីជូនវិញ ប្រសិនបើមានបញ្ហាពាក្យសម្ងាត់ ឬគណនីត្រូវបានបិទ តាមលក្ខខណ្ឌ។",
   "💜 Account replacements are available for password or disabled-account issues, subject to the stated terms.",
@@ -88,14 +88,14 @@ export function referenceDisplayName(productId: string, storedName: string, lang
 export function referenceProduct(product: Product, language: Language = "km"): Product {
   const source = productSources.get(product) || product;
   const item = reference[source.id];
-  if (!item) return source;
-  const defaultDescription = JSON.stringify(source.description) === JSON.stringify(item.original);
+  const localized = source.translations?.[language];
+  const defaultDescription = item && JSON.stringify(source.description) === JSON.stringify(item.original);
   const displayed = {
     ...source,
-    name: referenceDisplayName(source.id, source.name, language),
-    description: defaultDescription ? item.description.map(line => line[language]) : source.description,
-    details: source.details === originalProductDetails && language === "en" ? productDetailsEnglish : source.details,
-    image: source.image || item.image || null,
+    name: localized?.name || referenceDisplayName(source.id, source.name, language),
+    description: localized?.description ?? (defaultDescription ? item!.description.map(line => line[language]) : source.description),
+    details: localized?.details ?? (source.details === originalProductDetails && language === "en" ? productDetailsEnglish : source.details),
+    image: source.hideImage ? null : source.image || item?.image || null,
   };
   productSources.set(displayed, source);
   return displayed;
