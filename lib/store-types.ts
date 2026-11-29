@@ -1,4 +1,5 @@
 import type { StoreContent } from "./store-content";
+export const MAX_ADMINS_PER_BATCH = 3;
 export type ProductTranslation = { name?: string; description?: string[]; details?: string };
 export type Product = { id: string; name: string; kind: "account" | "tool"; region: string; priceCents: number; lifetimePriceCents: number | null; description: string[]; details: string; stock: number; active: boolean; sortOrder: number; image: string | null; hideImage?: boolean; hideTutorial?: boolean; translations?: { km?: ProductTranslation; en?: ProductTranslation }; tutorialUrl?: string };
 export type StoreUser = { id: string; name: string; email: string; role: "admin" | "customer"; authProvider?: "password" | "chatgpt"; isStoreOwner?: boolean; hasAdminCredentials?: boolean; balanceCents: number; createdAt: string };

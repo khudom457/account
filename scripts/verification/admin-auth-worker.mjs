@@ -313,7 +313,39 @@ try {
   await admin(delegate, { action: 'credentials.change', newEmail: 'unauthorized@example.test', currentPassword: delegatePassword, newPassword: nextPassword }, 403);
   pass('Only the native owner can add admins, concurrent duplicates roll back, and a delegated admin can manage the same store from a separate device');
 
-  await admin(owner, { ...add, email: 'second-admin@example.test' });
+  await db.prepare('DELETE FROM customer_auth_limits').run();
+  const makeAccount = number => ({ email: `batch-admin-${number}@example.test`, password: randomBytes(12).toString('hex') });
+  const accounts = [1, 2, 3].map(makeAccount);
+  const batch = { action: 'admin.add', currentPassword: password, accounts };
+  await admin(delegate, { ...batch, currentPassword: delegatePassword }, 403);
+  await admin(owner, { ...batch, accounts: [...accounts, makeAccount(4)] }, 400);
+  await admin(owner, { ...batch, accounts: [accounts[0], { ...accounts[0], email: accounts[0].email.toUpperCase() }] }, 400);
+  const duplicate = await admin(owner, { ...batch, accounts: [accounts[0], { email: delegateEmail, password: delegatePassword }] }, 409);
+  assert.equal(duplicate.body.error, 'One or more emails are already used by an administrator.');
+  assert.equal((await db.prepare("SELECT COUNT(*) AS n FROM store_users WHERE role='admin'").first()).n, 2);
+  assert.equal((await db.prepare("SELECT COUNT(*) AS n FROM store_settings WHERE key LIKE 'admin_grant:%'").first()).n, 1);
+  assert.equal((await db.prepare("SELECT COUNT(*) AS n FROM store_admin_audit WHERE action='admin.auth.add'").first()).n, 1);
+
+  const ownerCookie = owner.cookie;
+  const created = await admin(owner, batch);
+  assert.deepEqual(created.body, { ok: true });
+  assert.equal(owner.cookie, ownerCookie);
+  const secondBatch = [4, 5].map(makeAccount);
+  await admin(owner, { ...batch, accounts: secondBatch });
+  const ids = new Set();
+  for (const account of [...accounts, ...secondBatch]) {
+    const device = client();
+    await admin(device, { action: 'login', ...account });
+    const data = await bootstrap(device);
+    assert.equal(data.user.email, account.email);
+    assert.equal(data.user.role, 'admin');
+    assert.equal(data.user.isStoreOwner, false);
+    assert.equal(data.settings.storeName, 'Delegated fixture');
+    ids.add(data.user.id);
+  }
+  assert.equal(ids.size, 5);
+  pass('A single request can create three or two admins with separate sign-ins; duplicate batches are atomic and later batches remain available');
+
   const obsoleteCookie = owner.cookie;
   const changedEmail = 'updated-owner@example.test';
   const rotation = { action: 'credentials.change', newEmail: changedEmail, currentPassword: password, newPassword: nextPassword };

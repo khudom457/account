@@ -1,10 +1,10 @@
 "use client";
 
 import { useEffect, useRef, useState, type CSSProperties, type FormEvent, type ReactNode } from "react";
-import { CheckCircle2, Eye, EyeOff, KeyRound, Loader2, ShieldCheck, Store, UserPlus } from "lucide-react";
+import { CheckCircle2, Eye, EyeOff, KeyRound, Loader2, ShieldCheck, Store, UserPlus, X } from "lucide-react";
 import { LanguageSwitcher, useLocale } from "./locale-provider";
 import { resolveStoreContent, safeContentUrl } from "@/lib/store-content";
-import type { StoreSettings, StoreUser } from "@/lib/store-types";
+import { MAX_ADMINS_PER_BATCH, type StoreSettings, type StoreUser } from "@/lib/store-types";
 import "@/app/reference-auth.css";
 
 function useAdminFeedback() {
@@ -22,6 +22,9 @@ function useAdminFeedback() {
       "The current password is incorrect.": "ពាក្យសម្ងាត់បច្ចុប្បន្នមិនត្រឹមត្រូវ។",
       "Only the store owner can perform this action.": "មានតែម្ចាស់ហាងប៉ុណ្ណោះដែលអាចធ្វើសកម្មភាពនេះបាន។",
       "That email is already used by an administrator.": "អ៊ីមែលនេះត្រូវបានប្រើសម្រាប់គណនីអ្នកគ្រប់គ្រងរួចហើយ។",
+      "One or more emails are already used by an administrator.": "អ៊ីមែលមួយ ឬច្រើនត្រូវបានប្រើសម្រាប់គណនីអ្នកគ្រប់គ្រងរួចហើយ។",
+      "Use a different email for each new administrator.": "សូមប្រើអ៊ីមែលផ្សេងគ្នាសម្រាប់ Admin ថ្មីម្នាក់ៗ។",
+      "Enter one to three administrator accounts.": "សូមបញ្ចូលគណនី Admin ពី ១ ដល់ ៣។",
       "Your account changed. Please sign in again.": "គណនីរបស់អ្នកបានផ្លាស់ប្ដូរ។ សូមចូលគណនីម្ដងទៀត។",
       "Too many attempts. Please try again later.": "អ្នកបានព្យាយាមច្រើនដងពេក។ សូមព្យាយាមម្ដងទៀតនៅពេលក្រោយ។",
       "Sign-in is temporarily busy. Please try again.": "ប្រព័ន្ធចូលគណនីកំពុងរវល់បន្តិច។ សូមព្យាយាមម្ដងទៀត។",
@@ -34,7 +37,7 @@ function useAdminFeedback() {
   };
 }
 
-async function adminRequest(input: Record<string, string>): Promise<void> {
+async function adminRequest(input: Record<string, unknown>): Promise<void> {
   const response = await fetch("/api/admin-auth", {
     method: "POST", credentials: "same-origin", headers: { "Content-Type": "application/json" },
     body: JSON.stringify(input),
@@ -43,16 +46,16 @@ async function adminRequest(input: Record<string, string>): Promise<void> {
   if (!response.ok || !body?.ok) throw new Error(body?.error || "Unable to complete this account request. Please try again.");
 }
 
-function PasswordField({ id, name, label, value, onChange, fresh = false, disabled, invalid, describedBy }: {
-  id: string; name: string; label: string; value: string; onChange: (value: string) => void;
-  fresh?: boolean; disabled?: boolean; invalid?: boolean; describedBy?: string;
+function PasswordField({ id, name, label, value, onChange, fresh = false, disabled, invalid, describedBy, autoComplete }: {
+  id: string; name: string; label: string; value?: string; onChange?: (value: string) => void;
+  fresh?: boolean; disabled?: boolean; invalid?: boolean; describedBy?: string; autoComplete?: string;
 }) {
   const { t } = useLocale();
   const [visible, setVisible] = useState(false);
   return <div className="reference-auth-field">
     <label htmlFor={id}>{label}</label>
     <div className="reference-auth-password">
-      <input id={id} name={name} type={visible ? "text" : "password"} autoComplete={fresh ? "new-password" : "current-password"} value={value} onChange={event => onChange(event.target.value)} required minLength={fresh ? 6 : undefined} maxLength={128} disabled={disabled} aria-invalid={invalid} aria-describedby={describedBy} placeholder={fresh ? t("យ៉ាងតិច ៦ តួអក្សរ", "At least 6 characters") : t("ពាក្យសម្ងាត់ហាងរបស់អ្នក", "Your store password")} />
+      <input id={id} name={name} type={visible ? "text" : "password"} autoComplete={autoComplete ?? (fresh ? "new-password" : "current-password")} value={value} onChange={event => onChange?.(event.target.value)} required minLength={fresh ? 6 : undefined} maxLength={128} disabled={disabled} aria-invalid={invalid} aria-describedby={describedBy} placeholder={fresh ? t("យ៉ាងតិច ៦ តួអក្សរ", "At least 6 characters") : t("ពាក្យសម្ងាត់ហាងរបស់អ្នក", "Your store password")} />
       <button type="button" aria-label={visible ? t("លាក់ពាក្យសម្ងាត់", "Hide password") : t("បង្ហាញពាក្យសម្ងាត់", "Show password")} aria-pressed={visible} onClick={() => setVisible(value => !value)} disabled={disabled}>{visible ? <EyeOff size={19} /> : <Eye size={19} />}</button>
     </div>
   </div>;
@@ -173,7 +176,7 @@ export function AdminSetupPage() {
   </AccessFrame>;
 }
 
-type AccountFormMode = "activate" | "change" | "add";
+type AccountFormMode = "activate" | "change";
 
 function AdminAccountForm({ mode, ownerEmail, onSaved }: { mode: AccountFormMode; ownerEmail?: string; onSaved?: () => void }) {
   const { t } = useLocale();
@@ -185,14 +188,14 @@ function AdminAccountForm({ mode, ownerEmail, onSaved }: { mode: AccountFormMode
   const [error, setError] = useState("");
   const [invalidField, setInvalidField] = useState("");
   const [pending, setPending] = useState(false);
-  const [saved, setSaved] = useState("");
+  const [saved, setSaved] = useState(false);
   const locked = useRef(false);
   const needsEmail = mode !== "change" || ownerEmail !== undefined;
   const needsCurrentPassword = mode !== "activate";
   const prefix = `admin-account-${mode}`;
   const errorId = `${prefix}-error`;
   const helpId = `${prefix}-help`;
-  const clearFeedback = () => { setError(""); setInvalidField(""); setSaved(""); };
+  const clearFeedback = () => { setError(""); setInvalidField(""); setSaved(false); };
   const submit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     if (locked.current) return;
@@ -209,35 +212,30 @@ function AdminAccountForm({ mode, ownerEmail, onSaved }: { mode: AccountFormMode
     try {
       if (mode === "activate") {
         await adminRequest({ action: "owner.activate", email: cleanEmail, password: newPassword });
-      } else if (mode === "add") {
-        await adminRequest({ action: "admin.add", email: cleanEmail, password: newPassword, currentPassword });
       } else if (needsEmail) {
         await adminRequest({ action: "credentials.change", newEmail: cleanEmail, currentPassword, newPassword });
       } else {
         await adminRequest({ action: "password.change", currentPassword, newPassword });
       }
       setCurrentPassword(""); setNewPassword(""); setConfirmation("");
-      setSaved(mode === "add" ? cleanEmail : "saved");
-      setEmail(mode === "add" ? "" : cleanEmail);
+      setSaved(true);
+      setEmail(cleanEmail);
       onSaved?.();
     } catch (failure) {
       setError(failure instanceof Error ? failure.message : "Unable to connect. Please try again.");
     } finally { locked.current = false; setPending(false); }
   };
-  const actionLabel = mode === "add" ? t("បន្ថែម Admin", "Add Admin")
-    : needsEmail ? t("រក្សាទុកអ៊ីមែល និងពាក្យសម្ងាត់", "Save email and password")
+  const actionLabel = needsEmail ? t("រក្សាទុកអ៊ីមែល និងពាក្យសម្ងាត់", "Save email and password")
     : t("ប្ដូរពាក្យសម្ងាត់", "Change password");
-  const successMessage = mode === "add"
-    ? t(`បានបន្ថែម ${saved}។ អ្នកគ្រប់គ្រងថ្មីអាចចូលតាម /admin ពីឧបករណ៍របស់ពួកគេ។`, `${saved} was added. The new admin can sign in at /admin on their device.`)
-    : mode === "activate" ? t("បានកំណត់ព័ត៌មានចូលគណនីម្ចាស់ហាង។", "Your store sign-in is ready.")
+  const successMessage = mode === "activate" ? t("បានកំណត់ព័ត៌មានចូលគណនីម្ចាស់ហាង។", "Your store sign-in is ready.")
     : t("បានរក្សាទុកព័ត៌មានចូលគណនី។ ឧបករណ៍ផ្សេងដែលបានចូលដោយពាក្យសម្ងាត់ហាងត្រូវចូលម្ដងទៀត។", "Your sign-in details were saved. Other devices using your store password will need to sign in again.");
   return <form className="reference-auth-form admin-access-form" onSubmit={submit} noValidate aria-busy={pending}>
     {needsEmail && <div className="reference-auth-field">
-      <label htmlFor={`${prefix}-email`}>{mode === "add" ? t("អ៊ីមែល / Gmail របស់ Admin ថ្មី", "New admin email / Gmail") : t("អ៊ីមែល / Gmail សម្រាប់ចូលគ្រប់គ្រង", "Administrator sign-in email / Gmail")}</label>
-      <input id={`${prefix}-email`} name="email" type="email" inputMode="email" autoComplete={mode === "add" ? "off" : "username"} autoCapitalize="none" spellCheck={false} value={email} onChange={event => { setEmail(event.target.value); clearFeedback(); }} required maxLength={254} disabled={pending} aria-invalid={invalidField === "email"} aria-describedby={invalidField === "email" ? errorId : undefined} placeholder="you@gmail.com" />
+      <label htmlFor={`${prefix}-email`}>{t("អ៊ីមែល / Gmail សម្រាប់ចូលគ្រប់គ្រង", "Administrator sign-in email / Gmail")}</label>
+      <input id={`${prefix}-email`} name="email" type="email" inputMode="email" autoComplete="username" autoCapitalize="none" spellCheck={false} value={email} onChange={event => { setEmail(event.target.value); clearFeedback(); }} required maxLength={254} disabled={pending} aria-invalid={invalidField === "email"} aria-describedby={invalidField === "email" ? errorId : undefined} placeholder="you@gmail.com" />
     </div>}
-    {needsCurrentPassword && <PasswordField id={`${prefix}-current-password`} name="currentPassword" label={mode === "add" ? t("ពាក្យសម្ងាត់បច្ចុប្បន្នរបស់ម្ចាស់ហាង", "Your current owner password") : t("ពាក្យសម្ងាត់បច្ចុប្បន្ន", "Current password")} value={currentPassword} onChange={value => { setCurrentPassword(value); clearFeedback(); }} disabled={pending} invalid={invalidField === "currentPassword"} describedBy={invalidField === "currentPassword" ? errorId : undefined} />}
-    <PasswordField id={`${prefix}-new-password`} name="newPassword" label={mode === "add" ? t("ពាក្យសម្ងាត់សម្រាប់ Admin ថ្មី", "New admin's store password") : t("ពាក្យសម្ងាត់ហាងថ្មី", "New store password")} value={newPassword} onChange={value => { setNewPassword(value); clearFeedback(); }} fresh disabled={pending} invalid={invalidField === "newPassword"} describedBy={invalidField === "newPassword" ? errorId : helpId} />
+    {needsCurrentPassword && <PasswordField id={`${prefix}-current-password`} name="currentPassword" label={t("ពាក្យសម្ងាត់បច្ចុប្បន្ន", "Current password")} value={currentPassword} onChange={value => { setCurrentPassword(value); clearFeedback(); }} disabled={pending} invalid={invalidField === "currentPassword"} describedBy={invalidField === "currentPassword" ? errorId : undefined} />}
+    <PasswordField id={`${prefix}-new-password`} name="newPassword" label={t("ពាក្យសម្ងាត់ហាងថ្មី", "New store password")} value={newPassword} onChange={value => { setNewPassword(value); clearFeedback(); }} fresh disabled={pending} invalid={invalidField === "newPassword"} describedBy={invalidField === "newPassword" ? errorId : helpId} />
     <PasswordField id={`${prefix}-confirm-password`} name="confirmation" label={t("បញ្ជាក់ពាក្យសម្ងាត់ថ្មី", "Confirm new password")} value={confirmation} onChange={value => { setConfirmation(value); clearFeedback(); }} fresh disabled={pending} invalid={invalidField === "confirmation"} describedBy={invalidField === "confirmation" ? errorId : undefined} />
     <p className="reference-auth-field-help admin-access-help" id={helpId}>{mode === "change"
       ? t("ពាក្យសម្ងាត់ហាងត្រូវមានពី ៦ ដល់ ១២៨ តួអក្សរ។ ការរក្សាទុកនឹងបញ្ចប់ការចូលគណនីដោយពាក្យសម្ងាត់ហាងនៅលើឧបករណ៍ផ្សេង។", "Use a store password with 6 to 128 characters. Saving signs out other devices using your store password.")
@@ -245,8 +243,104 @@ function AdminAccountForm({ mode, ownerEmail, onSaved }: { mode: AccountFormMode
     {error && <p className="reference-auth-error" id={errorId} role="alert">{feedback(error)}</p>}
     {saved && <p className="admin-access-success" role="status"><CheckCircle2 size={20} /><span>{successMessage}</span></p>}
     <button className="reference-auth-primary" type="submit" disabled={pending}>
-      {pending ? <Loader2 className="reference-auth-spin" size={18} /> : mode === "add" ? <UserPlus size={18} /> : <KeyRound size={18} />}
+      {pending ? <Loader2 className="reference-auth-spin" size={18} /> : <KeyRound size={18} />}
       {pending ? t("កំពុងរក្សាទុក…", "Saving…") : actionLabel}
+    </button>
+  </form>;
+}
+
+function AddAdminsForm({ ownerEmail, onSaved }: { ownerEmail: string; onSaved: () => void }) {
+  const { t } = useLocale();
+  const feedback = useAdminFeedback();
+  const [rows, setRows] = useState([1]);
+  const nextRow = useRef(2);
+  const [error, setError] = useState("");
+  const [invalidField, setInvalidField] = useState("");
+  const [pending, setPending] = useState(false);
+  const [savedCount, setSavedCount] = useState(0);
+  const locked = useRef(false);
+  const errorId = "admin-add-error";
+  const clearFeedback = () => { setError(""); setInvalidField(""); setSavedCount(0); };
+
+  const submit = async (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    if (locked.current) return;
+    clearFeedback();
+    const form = event.currentTarget;
+    const fields = new FormData(form);
+    const invalid = (field: string, message: string) => {
+      setError(message);
+      setInvalidField(field);
+      (form.elements.namedItem(field) as HTMLInputElement | null)?.focus();
+    };
+    const currentPassword = String(fields.get("ownerPassword") ?? "");
+    if (!currentPassword || currentPassword.length > 128) {
+      invalid("ownerPassword", "Enter your current password.");
+      return;
+    }
+    const accounts = [];
+    const emails = new Set<string>();
+    for (const row of rows) {
+      const prefix = `new-admin-${row}`;
+      const emailField = form.elements.namedItem(`${prefix}-email`) as HTMLInputElement;
+      const email = emailField.value.trim().toLowerCase();
+      const password = String(fields.get(`${prefix}-password`) ?? "");
+      if (!emailField.validity.valid) { invalid(emailField.name, "Enter a valid email address."); return; }
+      if (email === ownerEmail.toLowerCase()) { invalid(emailField.name, "That email is already used by an administrator."); return; }
+      if (emails.has(email)) { invalid(emailField.name, "Use a different email for each new administrator."); return; }
+      if (password.length < 6 || password.length > 128) { invalid(`${prefix}-password`, "Password must contain 6–128 characters."); return; }
+      if (password !== fields.get(`${prefix}-confirmation`)) {
+        invalid(`${prefix}-confirmation`, "The passwords do not match. Please check them again.");
+        return;
+      }
+      emails.add(email);
+      accounts.push({ email, password });
+    }
+
+    locked.current = true;
+    setPending(true);
+    try {
+      await adminRequest({ action: "admin.add", currentPassword, accounts });
+      form.reset();
+      setRows([nextRow.current++]);
+      setSavedCount(accounts.length);
+      onSaved();
+    } catch (failure) {
+      setError(failure instanceof Error ? failure.message : "Unable to connect. Please try again.");
+    } finally {
+      locked.current = false;
+      setPending(false);
+    }
+  };
+
+  return <form className="reference-auth-form admin-access-form" onSubmit={submit} onInput={clearFeedback} autoComplete="off" noValidate aria-busy={pending}>
+    <PasswordField id="admin-add-owner-password" name="ownerPassword" label={t("ពាក្យសម្ងាត់បច្ចុប្បន្នរបស់ម្ចាស់ហាង", "Your current owner password")} autoComplete="section-owner current-password" disabled={pending} invalid={invalidField === "ownerPassword"} describedBy={invalidField === "ownerPassword" ? errorId : undefined} />
+    {rows.map((row, index) => {
+      const prefix = `new-admin-${row}`;
+      return <fieldset key={row} className="admin-new-account" disabled={pending}>
+        <legend>{t(`Admin ទី ${index + 1}`, `Admin ${index + 1}`)}</legend>
+        <div className="reference-auth-field">
+          <label htmlFor={`${prefix}-email`}>{t("អ៊ីមែល / Gmail របស់ Admin ថ្មី", "New admin email / Gmail")}</label>
+          <input id={`${prefix}-email`} name={`${prefix}-email`} type="email" inputMode="email" autoComplete="off" autoCapitalize="none" spellCheck={false} required maxLength={254} aria-invalid={invalidField === `${prefix}-email`} aria-describedby={invalidField === `${prefix}-email` ? errorId : undefined} placeholder="admin@gmail.com" />
+        </div>
+        <PasswordField id={`${prefix}-password`} name={`${prefix}-password`} label={t("ពាក្យសម្ងាត់សម្រាប់ Admin ថ្មី", "New admin's store password")} autoComplete={`section-${prefix} new-password`} fresh disabled={pending} invalid={invalidField === `${prefix}-password`} describedBy={invalidField === `${prefix}-password` ? errorId : "admin-add-password-help"} />
+        <PasswordField id={`${prefix}-confirmation`} name={`${prefix}-confirmation`} label={t("បញ្ជាក់ពាក្យសម្ងាត់ថ្មី", "Confirm new password")} autoComplete={`section-${prefix} new-password`} fresh disabled={pending} invalid={invalidField === `${prefix}-confirmation`} describedBy={invalidField === `${prefix}-confirmation` ? errorId : undefined} />
+        {rows.length > 1 && <button className="ad-button ad-secondary admin-new-account-remove" type="button" aria-label={t(`ដក Admin ទី ${index + 1} ចេញ`, `Remove Admin ${index + 1}`)} onClick={() => { setRows(rows.filter(id => id !== row)); clearFeedback(); }}>
+          <X size={16} />{t("ដកចេញ", "Remove")}
+        </button>}
+      </fieldset>;
+    })}
+    <p className="reference-auth-field-help admin-access-help" id="admin-add-password-help">{t("សូមប្រើអ៊ីមែលផ្សេងគ្នាសម្រាប់ម្នាក់ៗ និងពាក្យសម្ងាត់ហាងពី ៦ ដល់ ១២៨ តួអក្សរ។", "Use a different email for each admin and a store password with 6 to 128 characters.")}</p>
+    {rows.length < MAX_ADMINS_PER_BATCH && <button className="ad-button ad-secondary admin-add-another" type="button" disabled={pending} onClick={() => { setRows([...rows, nextRow.current++]); clearFeedback(); }}>
+      <UserPlus size={17} />{t("បន្ថែម Admin ម្នាក់ទៀត", "Add another admin")}
+    </button>}
+    {error && <p className="reference-auth-error" id={errorId} role="alert">{feedback(error)}</p>}
+    {savedCount > 0 && <p className="admin-access-success" role="status"><CheckCircle2 size={20} /><span>{savedCount === 1
+      ? t("បានបន្ថែម Admin ១ នាក់។ គណនីថ្មីអាចចូលតាម /admin។", "Added 1 admin. The new account can sign in at /admin.")
+      : t(`បានបន្ថែម Admin ${savedCount} នាក់។ គណនីថ្មីអាចចូលតាម /admin។`, `Added ${savedCount} admins. The new accounts can sign in at /admin.`)}</span></p>}
+    <button className="reference-auth-primary" type="submit" disabled={pending}>
+      {pending ? <Loader2 className="reference-auth-spin" size={18} /> : <UserPlus size={18} />}
+      {pending ? t("កំពុងរក្សាទុក…", "Saving…") : rows.length === 1 ? t("បន្ថែម Admin", "Add Admin") : t(`បន្ថែម Admin ${rows.length} នាក់`, `Add ${rows.length} admins`)}
     </button>
   </form>;
 }
@@ -268,8 +362,8 @@ export function AdminPasswordPanel({ user, onAccountChanged }: { user: StoreUser
     </div>
   </section>
   {native && user.isStoreOwner && <section className="ad-panel admin-access-security" aria-labelledby="admin-add-title">
-    <header><UserPlus size={24} /><div><h2 id="admin-add-title">{t("បន្ថែម Admin", "Add Admin")}</h2><p>{t("បង្កើតគណនីដាច់ដោយឡែកសម្រាប់អ្នកគ្រប់គ្រងម្នាក់ទៀត។ ពួកគេអាចចូលគ្រប់គ្រងហាងតាម /admin។", "Create a separate account for another administrator. They can manage the store by signing in at /admin.")}</p></div></header>
-    <div className="admin-access-security-body"><AdminAccountForm mode="add" onSaved={onAccountChanged} /></div>
+    <header><UserPlus size={24} /><div><h2 id="admin-add-title">{t("បន្ថែម Admin", "Add Admin")}</h2><p>{t("បង្កើតគណនី Admin រហូតដល់ ៣ ក្នុងមួយលើក។ អ្នកគ្រប់គ្រងម្នាក់ៗអាចចូលតាម /admin។", "Create up to three admin accounts at a time. Each admin can sign in at /admin.")}</p></div></header>
+    <div className="admin-access-security-body"><AddAdminsForm ownerEmail={user.email} onSaved={onAccountChanged} /></div>
   </section>}
   </div>;
 }

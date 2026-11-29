@@ -3,7 +3,7 @@ import { headers as requestHeaders } from "next/headers";
 import { timingSafeEqual } from "node:crypto";
 import { Buffer } from "node:buffer";
 import { getChatGPTUser } from "@/app/chatgpt-auth";
-import type { StoreUser } from "./store-types";
+import { MAX_ADMINS_PER_BATCH, type StoreUser } from "./store-types";
 import { consumeAuthLimits } from "./auth-rate-limit";
 import { CustomerAuthError, DUMMY_PASSWORD_HASH, SESSION_SECONDS, digest, hashPassword, hasSessionCookie, newSessionToken, normalizeEmail, readAuthInput, readSessionToken, sessionCookie, validatePassword, verifyPassword } from "./customer-auth-core";
 
@@ -207,21 +207,40 @@ async function changeCredentials(request: Request, input: Row, changeEmail: bool
 async function addAdmin(request: Request, input: Row): Promise<Response> {
   const session = await sessionFromHeaders(request.headers, new URL(request.url));
   if (!session?.user.isStoreOwner) throw ownerRequired();
-  const email = normalizeEmail(input.email);
+  const entries = input.accounts === undefined ? [input] : input.accounts;
+  if (!Array.isArray(entries) || entries.length < 1 || entries.length > MAX_ADMINS_PER_BATCH) {
+    throw new CustomerAuthError("Enter one to three administrator accounts.");
+  }
+  const accounts = entries.map((entry: unknown) => {
+    if (!entry || typeof entry !== "object" || Array.isArray(entry)) {
+      throw new CustomerAuthError("Enter the requested account details.");
+    }
+    const { email, password } = entry as Row;
+    return { email: normalizeEmail(email), password: validatePassword(password) };
+  });
+  const emails = accounts.map(account => account.email);
+  if (new Set(emails).size !== emails.length) {
+    throw new CustomerAuthError("Use a different email for each new administrator.");
+  }
   const currentPassword = validatePassword(input.currentPassword, 1);
-  const password = validatePassword(input.password);
   await consumeAuthLimits(request, session.user.id, { scope: "admin-add", passwordChange: true });
   if (!await verifyPassword(currentPassword, session.passwordHash)) throw new CustomerAuthError("The current password is incorrect.", 401);
-  const passwordHash = await hashPassword(password);
-  const id = `admin_${crypto.randomUUID().replaceAll("-", "")}`;
+  const newAdmins: { id: string; email: string; passwordHash: string }[] = [];
+  for (const { email, password } of accounts) {
+    newAdmins.push({
+      id: `admin_${crypto.randomUUID().replaceAll("-", "")}`,
+      email,
+      passwordHash: await hashPassword(password),
+    });
+  }
   const at = Date.now();
   const date = new Date(at).toISOString();
   const db = database();
   let result: D1Result[];
-  // The owner session is rechecked in the write, so an expired or rotated
-  // session cannot create an administrator after the password was verified.
+  // D1 applies the whole batch atomically. Each insert uses the same live
+  // session check so an expired or rotated owner session creates no accounts.
   try {
-    result = await db.batch([
+    result = await db.batch(newAdmins.flatMap(({ id, email, passwordHash }) => [
       db.prepare(`INSERT INTO store_users(id,name,email,role,balance_cents,created_at)
         SELECT ?,?,?,'admin',0,? FROM store_users u
         JOIN admin_credentials c ON c.user_id=u.id
@@ -235,9 +254,14 @@ async function addAdmin(request: Request, input: Row): Promise<Response> {
       db.prepare(`INSERT INTO store_admin_audit(id,actor_id,action,target_id,summary,details_json,created_at)
         SELECT ?,?,'admin.auth.add',user_id,'Administrator account added.','{}',?
         FROM admin_credentials WHERE user_id=?`).bind(`audit_${crypto.randomUUID().replaceAll("-", "")}`, session.user.id, date, id),
-    ]);
+    ]));
   } catch (error) {
-    if (await adminEmailExists(db, email)) throw emailInUse();
+    const placeholders = emails.map(() => "?").join(",");
+    const conflict = await db.prepare(`SELECT 1 FROM admin_credentials WHERE email_normalized IN (${placeholders}) LIMIT 1`).bind(...emails).first();
+    if (conflict) {
+      if (emails.length === 1) throw emailInUse();
+      throw new CustomerAuthError("One or more emails are already used by an administrator.", 409);
+    }
     throw error;
   }
   if (!result[0].meta.changes) throw accountChanged();
