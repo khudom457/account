@@ -1,14 +1,42 @@
-# SOAHOEM Store — version 10 store administration handover
+# SOAHOEM Store — version 11 administrator email/password access
 
 ## សេចក្ដីណែនាំ
 
-កំណែទី១០ នេះបង្កើតរូបរាងហាងតាមទំព័រសាធារណៈ និងទំព័រគណនីអតិថិជនរបស់ **soahoem.com** ដែលបានចូលពិនិត្យដោយមានសិទ្ធិ។ ទំព័រដែលបានពិនិត្យរួមមាន Home, Deposit, Gmail OTP, Order History ទាំងបីផ្ទាំង, My Profile និង API។ មិនបានចូលមើល Admin ឬទទួលបាន source code របស់គេហទំព័រដើមទេ ដូច្នេះផ្នែក Admin និងប្រព័ន្ធខាងក្រោយនៅក្នុងគម្រោងនេះជាការអនុវត្តដែលបង្កើតថ្មី។
+កំណែទី១១ នេះបង្កើតរូបរាងហាងតាមទំព័រសាធារណៈ និងទំព័រគណនីអតិថិជនរបស់ **soahoem.com** ដែលបានចូលពិនិត្យដោយមានសិទ្ធិ។ ទំព័រដែលបានពិនិត្យរួមមាន Home, Deposit, Gmail OTP, Order History ទាំងបីផ្ទាំង, My Profile និង API។ មិនបានចូលមើល Admin ឬទទួលបាន source code របស់គេហទំព័រដើមទេ ដូច្នេះផ្នែក Admin និងប្រព័ន្ធខាងក្រោយនៅក្នុងគម្រោងនេះជាការអនុវត្តដែលបង្កើតថ្មី។
 
 ប្រព័ន្ធនេះសម្រាប់សាកល្បង៖ គណនីថ្មីចាប់ផ្ដើមមានសមតុល្យ **$0.00** ហើយទំនិញដែលប្រគល់ជូនមានតែទិន្នន័យ **DEMO-NOT-REAL**។ ការទិញ ការបញ្ចូលសមតុល្យ និងការអនុម័តទាំងអស់មិនមែនជាប្រតិបត្តិការប្រាក់ពិតទេ។ ការភ្ជាប់ ABA/KHQR និងការផ្គូផ្គងផ្នែក Admin ឬដំណាក់កាលដែលមិនទាន់បានឃើញ ត្រូវការការកំណត់បន្ថែម និងឯកសារ ឬរូបភាពយោងពីម្ចាស់គម្រោង។
 
+## Version 11 — administrator email/password access
+
+The public `/admin` entry now accepts an **administrator email and a password for this store**, without a ChatGPT sign-in button. A Gmail address can be used as the email identifier; this is a store account, not a Google password or Gmail mailbox integration. Once activated, the same administrator credential works from other browsers and devices. Customer sign-in stays at `/login`, registration stays at `/register`, and new customer balances remain **$0.00**.
+
+### First activation
+
+The existing Site owner receives a private, one-use activation link to `/admin/setup`. On that page the owner chooses an email and a new store password of **6–128 characters**, confirms the password, and submits. The link expires at the configured deadline; successful activation consumes it and signs in the owner. Opening `/admin/setup` without its private token cannot create an administrator. Existing administrator credentials cannot be replaced by replaying or reissuing an initial activation token.
+
+The activation token is generated outside the source repository and only its SHA-256 digest is configured through the Site's runtime secret `SOAHOEM_ADMIN_SETUP_TOKEN_HASH`. `SOAHOEM_ADMIN_SETUP_EXPIRES_AT` contains its expiry as an ISO timestamp. Production values belong in the Sites environment settings, never this repository, a frontend bundle, or the hosting manifest. Both settings must be present and valid. The token arrives in the URL fragment, is removed from browser history immediately, remains only in component memory, and is submitted in the same-origin request body. It is not stored in localStorage or put in a query string.
+
+### Version 11 verification
+
+TypeScript, the production build and whitespace checks passed. The isolated built-Worker administrator-authentication suite passed all 12 groups, including one-winner concurrent enrollment, replay/expiry rejection, preserved owner records, fresh-device administrator writes without platform headers, same-email customer separation, hashed credentials/sessions, exact password handling, revocation, realm switching, owner binding and persistent throttling. The existing nine-group customer-authentication suite and seven-group store-administration suite also passed. All credential and record mutations in those suites used disposable Miniflare D1 databases.
+
+Browser QA checked the real login and activation pages in Khmer and English, blank-form validation and language changes, immediate removal of the sample activation fragment, missing-link guidance, and responsive layouts at 390px and 320px frame widths without horizontal overflow. The temporary mobile QA file was removed before packaging. No production password was entered or created by the agent; the owner completes the final secure activation.
+
+Run the new suite after building with `node scripts/verification/admin-auth-worker.mjs`.
+
+### Existing ownership and session guarantees
+
+Activation adds administrator credentials for the **existing** `owner_user_id` and administrator record. It cannot create a new owner, promote a customer, or attach privileges by matching an email address. The owner ID, display name, original profile email, balance, creation date, orders and audit history are preserved. The new native sign-in email is stored separately. Administrator and customer credentials are separate, so a customer with the same email cannot enter Admin.
+
+Administrator sessions are validated against both the current owner binding and administrator role on every request. Native sessions take precedence over a platform session; an invalid native cookie cannot silently switch to the platform owner. Switching between a customer and administrator login replaces the active native session. Existing trusted platform integration remains compatible with the same durable owner binding.
+
+The **Account security** section lets a password-signed-in administrator change their password using the current password and a confirmed new password. A successful change revokes older sessions and issues a new current session. Logout revokes the active native session. Passwords and session tokens are never exposed in bootstrap data, audit details, or browser storage. Administrator login and activation are protected by persistent attempt limits, same-origin JSON checks, HTTPS and the existing request-size limit.
+
+Email verification and email-based forgotten-password recovery are not connected. The activation page is for first enrollment only; it is not an email-based administrator reset. Existing store payment and demonstration limits remain as described below.
+
 ## Version 10 — store administration and content editor
 
-Open `/admin` and use the existing **store owner sign-in**. This administrative entry retains the bound owner identity; ordinary customer registration never grants administrator access. Customers continue using their store email/password. After signing in, the owner can also choose **Manage store** from the storefront account menu.
+Open `/admin` and use the **administrator email and store password** after first activation. This administrative entry retains the bound owner identity; ordinary customer registration never grants administrator access. Customers continue using their store email/password. After signing in, the owner can also choose **Manage store** from the storefront account menu.
 
 The administrator workspace includes:
 
@@ -30,7 +58,7 @@ The Store editor saves content to D1. Saved settings are reflected in customer p
 
 Appearance controls include the logo URL, primary color, page background, text color, content width and card corner radius. Announcement sections have independent visibility, Khmer/English copy and editable/reorderable links. Navigation controls hide links while preserving account history. Footer controls include copyright text, payment-logo display and social links. Information pages appear in the footer when content is entered. The Deposit page can show store account/QR details and bilingual instructions, while retaining the notice that bank payments are not connected.
 
-The searchable interface text editor contains **282** public UI entries. Blank text overrides use the original wording. Application safety/status disclosures and authentication requirements remain tied to actual behavior. Custom content is rendered as plain React text; no custom HTML or scripts are accepted. Product translation fields can override the imported reference presentation or fall back to general product content when cleared. Image and tutorial controls can also hide imported reference assets.
+The searchable interface text editor contains **279** public UI entries after the version 11 administrator entry update. Blank text overrides use the original wording. Application safety/status disclosures and authentication requirements remain tied to actual behavior. Custom content is rendered as plain React text; no custom HTML or scripts are accepted. Product translation fields can override the imported reference presentation or fall back to general product content when cleared. Image and tutorial controls can also hide imported reference assets.
 
 Images are configured through HTTPS URLs or existing local asset paths. File uploads and live banking integration are not included in this change. Currency remains USD; customer accounts still start at **$0.00** and use a minimum six-character store password.
 
@@ -94,7 +122,7 @@ Version 5 was a presentation revision retaining the version 4 authentication flo
 
 ## Customer registration, sign-in and access
 
-**Version 6 removes ChatGPT from the customer registration and login journey.** `/register` creates a saved customer account from a name, email and store-specific password; `/login` signs into that account. A successful registration or login sets a server-managed cookie and opens `/home`. Customers need no ChatGPT account. Passwords are validated and hashed on the server; credentials and sessions are never kept in localStorage. The Sites integration remains available only for existing platform identities and the owner’s administrator entry.
+**Version 6 removes ChatGPT from the customer registration and login journey.** `/register` creates a saved customer account from a name, email and store-specific password; `/login` signs into that account. A successful registration or login sets a server-managed cookie and opens `/home`. Customers need no ChatGPT account. Passwords are validated and hashed on the server; credentials and sessions are never kept in localStorage. The Sites integration remains compatible with existing platform identities. Version 11 adds a separate native administrator credential for the existing owner.
 
 Email is a normalized sign-in identifier; this release does not send verification or password-recovery emails. Registration never attaches a password to an existing platform user by matching their email. Every password registration gets a separate customer identity and cannot obtain the administrator role. The profile page supports authenticated password changes with the current password.
 
@@ -102,7 +130,7 @@ The homepage and account-entry pages are intended to be public for customer test
 
 ### Administrator binding
 
-Before enabling public access, the deployed database was inspected. It already contained the initialized owner binding and its matching administrator record. Version 4 removes the automatic first-visitor ownership claim: `ensureUser` never writes `owner_user_id`. The existing bound owner keeps administrator access, and new visitors become customers. A missing owner binding also creates customers only; an uninitialized database cannot grant Admin to its first public visitor. Do not restore first-visitor claiming on a public deployment. Password registration always creates a customer in a distinct identity namespace. The unauthenticated `/admin` page preserves a separate owner sign-in action; the public customer login and register pages do not expose that action.
+Before enabling public access, the deployed database was inspected. It already contained the initialized owner binding and its matching administrator record. Version 4 removes the automatic first-visitor ownership claim: `ensureUser` never writes `owner_user_id`. The existing bound owner keeps administrator access, and new visitors become customers. A missing owner binding also creates customers only; an uninitialized database cannot grant Admin to its first public visitor. Do not restore first-visitor claiming on a public deployment. Password registration always creates a customer in a distinct identity namespace. The unauthenticated `/admin` page provides administrator email/password sign-in. First enrollment requires the private one-use activation token; public registration always remains customer-only.
 
 ### Saved customer account
 
@@ -126,9 +154,9 @@ The shared `LocaleProvider` owns language preference and `LanguageSwitcher`; `li
 
 ### Authentication implementation
 
-The customer endpoint uses native `node:crypto` **scrypt N=32768, r=8, p=3**, a random 16-byte salt and a 32-byte hash. This parameter set follows an [OWASP scrypt alternative](https://cheatsheetseries.owasp.org/cheatsheets/Password_Storage_Cheat_Sheet.html#scrypt) and was verified against the installed Workers runtime; [Cloudflare documents native crypto support](https://developers.cloudflare.com/workers/runtime-apis/nodejs/crypto/). A bounded per-isolate queue permits one hashing operation at a time to control memory use. Passwords are 6–128 characters and are never trimmed or truncated.
+The customer and administrator endpoints use native `node:crypto` **scrypt N=32768, r=8, p=3**, a random 16-byte salt and a 32-byte hash. This parameter set follows an [OWASP scrypt alternative](https://cheatsheetseries.owasp.org/cheatsheets/Password_Storage_Cheat_Sheet.html#scrypt) and was verified against the installed Workers runtime; [Cloudflare documents native crypto support](https://developers.cloudflare.com/workers/runtime-apis/nodejs/crypto/). A bounded per-isolate queue permits one hashing operation at a time to control memory use. Passwords are 6–128 characters and are never trimmed or truncated.
 
-Sessions use random 32-byte tokens; only SHA-256 token hashes are stored in D1. Production cookies are `__Host-soahoem_session`, with `HttpOnly`, `Secure`, `SameSite=Lax`, `Path=/`, no Domain, and a seven-day expiry. Exact HTTP loopback development uses `soahoem_session_dev`. Auth responses are uncached. Password changes use credential versions, revoke earlier sessions and issue a new current session. A supplied invalid or revoked native cookie does not fall back to a different platform identity. The explicit owner sign-in action first clears a stale native session before opening the owner identity flow.
+Sessions use random 32-byte tokens; only SHA-256 token hashes are stored in D1. Production cookies are `__Host-soahoem_session`, with `HttpOnly`, `Secure`, `SameSite=Lax`, `Path=/`, no Domain, and a seven-day expiry. Exact HTTP loopback development uses `soahoem_session_dev`. Auth responses are uncached. Password changes use credential versions, revoke earlier sessions and issue a new current session. A supplied invalid or revoked native cookie does not fall back to a different platform identity. A successful native sign-in safely replaces a stale native session without requiring the platform identity flow.
 
 Auth requests require same-origin JSON over HTTPS (except exact loopback development), with an actual streamed 8 KiB body limit. Persistent counters allow 10 login/register attempts per normalized email and 30 per IP in a 15-minute window; password changes allow 5 per user within that window, plus the IP limit. These controls are part of this application, independent of the preserved owner-only platform identity integration.
 
@@ -180,7 +208,10 @@ Before any separately scoped live commerce deployment, the owner must supply the
 - `lib/preview-store.ts`: isolated in-memory demonstration actions.
 - `lib/store-types.ts`: shared data contracts.
 - `db/schema.ts` and `drizzle/`: schema and migrations.
-- `app/chatgpt-auth.ts`: preserved Sites authentication helpers for existing identities and the administrator; new customers use the store authentication endpoint.
+- `app/chatgpt-auth.ts`: preserved Sites authentication helpers for existing identities; native customer and administrator access use separate store authentication endpoints.
+- `app/api/admin-auth/route.ts` and `lib/admin-auth.ts`: owner-bound administrator enrollment, native login, sessions and password changes.
+- `app/admin/setup/page.tsx`: private one-use administrator activation entry.
+- `scripts/verification/admin-auth-worker.mjs`: isolated built-Worker administrator authentication and access-control regression checks.
 
 ## Development and builds
 

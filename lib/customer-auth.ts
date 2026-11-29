@@ -2,6 +2,7 @@ import { env } from "cloudflare:workers";
 import { headers as requestHeaders } from "next/headers";
 import { getChatGPTUser, chatGPTSignOutPath } from "@/app/chatgpt-auth";
 import type { StoreUser } from "./store-types";
+import { consumeAuthLimits } from "./auth-rate-limit";
 import { CustomerAuthError, DUMMY_PASSWORD_HASH, SESSION_SECONDS, digest, hashPassword, hasSessionCookie, newSessionToken, normalizeEmail, readAuthInput, readSessionToken, sessionCookie, validateName, validatePassword, verifyPassword } from "./customer-auth-core";
 
 type Row = Record<string, unknown>;
@@ -15,7 +16,7 @@ async function sessionFromHeaders(headers: Headers, url?: URL): Promise<Customer
   const token = readSessionToken(headers, url);
   if (!token) return null;
   const tokenHash = await digest(token);
-  const row = await database().prepare("SELECT u.*,c.password_hash,c.version FROM customer_sessions s JOIN customer_credentials c ON c.user_id=s.user_id AND c.version=s.credential_version JOIN store_users u ON u.id=s.user_id WHERE s.token_hash=? AND s.expires_at>? AND substr(u.id,1,9)='customer_'").bind(tokenHash,now()).first<Row>();
+  const row = await database().prepare("SELECT u.*,c.password_hash,c.version FROM customer_sessions s JOIN customer_credentials c ON c.user_id=s.user_id AND c.version=s.credential_version JOIN store_users u ON u.id=s.user_id WHERE s.token_hash=? AND s.expires_at>? AND substr(u.id,1,9)='customer_' AND u.role='customer'").bind(tokenHash,now()).first<Row>();
   if (!row) return null;
   return {
     user: { id: String(row.id), name: String(row.name), email: String(row.email), role: "customer", authProvider: "password", balanceCents: Number(row.balance_cents), createdAt: String(row.created_at) },
@@ -26,27 +27,6 @@ export async function getCustomerAuthState(): Promise<{ user: StoreUser | null; 
   const headers = await requestHeaders();
   const session = await sessionFromHeaders(headers);
   return { user: session?.user ?? null, hasSessionCookie: hasSessionCookie(headers) };
-}
-
-async function consumeLimits(request: Request, identifier: string, passwordChange = false): Promise<void> {
-  const db = database();
-  const at = now();
-  const duration = 15 * 60 * 1000;
-  const window = Math.floor(at / duration) * duration;
-  // Cloudflare overwrites this header at its edge. Never trust arbitrary forwarded-for chains.
-  const ip = (request.headers.get("cf-connecting-ip") || "unavailable").slice(0, 80);
-  const [ipHash, identifierHash] = await Promise.all([digest(`ip:${ip}`),digest(`identifier:${identifier}`)]);
-  const limits = [
-    { key: `auth:ip:${ipHash}:${window}`, maximum: 30 },
-    { key: `${passwordChange ? "change:user" : "auth:email"}:${identifierHash}:${window}`, maximum: passwordChange ? 5 : 10 },
-  ];
-  const result = await db.batch<Row>([
-    ...limits.map(limit => db.prepare("INSERT INTO customer_auth_limits(key,attempts,expires_at) VALUES(?,1,?) ON CONFLICT(key) DO UPDATE SET attempts=MIN(attempts+1,1000000) RETURNING attempts").bind(limit.key,window+duration)),
-    db.prepare("DELETE FROM customer_auth_limits WHERE key IN (SELECT key FROM customer_auth_limits WHERE expires_at<=? ORDER BY expires_at LIMIT 100)").bind(at),
-  ]);
-  const counts = limits.map((_,index) => Number(result[index].results[0]?.attempts));
-  if (counts.some(count => !Number.isSafeInteger(count) || count < 1)) throw new CustomerAuthError("Sign-in is temporarily unavailable. Please try again.",503,3);
-  if (limits.some((limit,index) => counts[index] > limit.maximum)) throw new CustomerAuthError("Too many attempts. Please try again later.",429,Math.max(1,Math.ceil((window+duration-at)/1000)));
 }
 
 function success(request: Request, token?: string, redirect?: string): Response {
@@ -66,7 +46,7 @@ async function register(request: Request, input: Row): Promise<Response> {
   const name = validateName(input.name);
   const email = normalizeEmail(input.email);
   const password = validatePassword(input.password);
-  await consumeLimits(request,email);
+  await consumeAuthLimits(request,email);
   const db = database();
   // Email uniqueness is scoped to local credentials. Platform users are never looked up or linked by email.
   if (await db.prepare("SELECT user_id FROM customer_credentials WHERE email_normalized=?").bind(email).first()) throw new CustomerAuthError("Unable to create an account with those details. Try signing in.",409);
@@ -82,7 +62,7 @@ async function register(request: Request, input: Row): Promise<Response> {
     db.prepare("INSERT INTO customer_sessions(token_hash,user_id,credential_version,created_at,expires_at) VALUES(?,?,1,?,?)").bind(tokenHash,id,at,at+SESSION_SECONDS*1000),
     sessionCleanup(db,at),
   ];
-  if (previousHash) statements.push(db.prepare("DELETE FROM customer_sessions WHERE token_hash=?").bind(previousHash));
+  if (previousHash) statements.push(db.prepare("DELETE FROM customer_sessions WHERE token_hash=?").bind(previousHash),db.prepare("DELETE FROM admin_sessions WHERE token_hash=?").bind(previousHash));
   try { await db.batch(statements); } catch (error) {
     // A racing registration can win the unique-email constraint. The whole D1 batch rolls back.
     if (await db.prepare("SELECT user_id FROM customer_credentials WHERE email_normalized=?").bind(email).first()) throw new CustomerAuthError("Unable to create an account with those details. Try signing in.",409);
@@ -94,7 +74,7 @@ async function register(request: Request, input: Row): Promise<Response> {
 async function login(request: Request, input: Row): Promise<Response> {
   let email: string, password: string;
   try { email=normalizeEmail(input.email); password=validatePassword(input.password,1); } catch { throw genericLoginError(); }
-  await consumeLimits(request,email);
+  await consumeAuthLimits(request,email);
   const db=database();
   const credential=await db.prepare("SELECT user_id,password_hash,version FROM customer_credentials WHERE email_normalized=?").bind(email).first<Row>();
   const valid=await verifyPassword(password,String(credential?.password_hash ?? DUMMY_PASSWORD_HASH));
@@ -107,7 +87,7 @@ async function login(request: Request, input: Row): Promise<Response> {
     db.prepare("INSERT INTO customer_sessions(token_hash,user_id,credential_version,created_at,expires_at) SELECT ?,user_id,version,?,? FROM customer_credentials WHERE user_id=? AND version=? AND password_hash=?").bind(tokenHash,at,at+SESSION_SECONDS*1000,String(credential.user_id),Number(credential.version),String(credential.password_hash)),
     sessionCleanup(db,at),
   ];
-  if (previousHash) statements.push(db.prepare("DELETE FROM customer_sessions WHERE token_hash=? AND EXISTS(SELECT 1 FROM customer_sessions WHERE token_hash=?)").bind(previousHash,tokenHash));
+  if (previousHash) statements.push(db.prepare("DELETE FROM customer_sessions WHERE token_hash=? AND EXISTS(SELECT 1 FROM customer_sessions WHERE token_hash=?)").bind(previousHash,tokenHash),db.prepare("DELETE FROM admin_sessions WHERE token_hash=? AND EXISTS(SELECT 1 FROM customer_sessions WHERE token_hash=?)").bind(previousHash,tokenHash));
   const result=await db.batch(statements);
   if (!result[0].meta.changes) throw genericLoginError();
   return success(request,token);
@@ -115,7 +95,10 @@ async function login(request: Request, input: Row): Promise<Response> {
 
 async function logout(request: Request): Promise<Response> {
   const tokenHash=await priorSessionHash(request);
-  if (tokenHash) await database().prepare("DELETE FROM customer_sessions WHERE token_hash=?").bind(tokenHash).run();
+  if (tokenHash) {
+    const db=database();
+    await db.batch([db.prepare("DELETE FROM customer_sessions WHERE token_hash=?").bind(tokenHash),db.prepare("DELETE FROM admin_sessions WHERE token_hash=?").bind(tokenHash)]);
+  }
   const platformUser=await getChatGPTUser();
   // Sign out the platform too when present, so removing a local cookie cannot silently reveal the owner session.
   return success(request,"",platformUser ? chatGPTSignOutPath("/") : undefined);
@@ -126,7 +109,7 @@ async function changePassword(request: Request, input: Row): Promise<Response> {
   if (!session) throw new CustomerAuthError("Sign in with your email and password before changing the password.",401);
   const currentPassword=validatePassword(input.currentPassword,1);
   const newPassword=validatePassword(input.newPassword);
-  await consumeLimits(request,session.user.id,true);
+  await consumeAuthLimits(request,session.user.id,{passwordChange:true});
   if (!await verifyPassword(currentPassword,session.passwordHash)) throw new CustomerAuthError("The current password is incorrect.",401);
   const passwordHash=await hashPassword(newPassword);
   const token=newSessionToken();

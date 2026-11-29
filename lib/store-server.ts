@@ -1,6 +1,7 @@
 import { env } from "cloudflare:workers";
 import { getChatGPTUser, type ChatGPTUser } from "@/app/chatgpt-auth";
 import { getCustomerAuthState } from "./customer-auth";
+import { getAdminAuthUser } from "./admin-auth";
 import type { Bootstrap, Product, ProductTranslation, StoreSettings, StoreUser, Order, Topup, StoreTransaction, Ticket, InventoryItem, AdminAuditEntry } from "./store-types";
 import { resolveStoreContent, safeContentUrl, validateStoreContent } from "./store-content";
 import { INSERT_ORDER, RESERVE_INVENTORY, DEBIT_ORDER, RECORD_ORDER_TRANSACTION, REVIEW_TOPUP, CREDIT_TOPUP, RECORD_TOPUP_TRANSACTION } from "./store-queries";
@@ -107,6 +108,8 @@ async function ensureUser(identity: ChatGPTUser): Promise<StoreUser> {
   return mapUser(row);
 }
 async function currentUser(required = false): Promise<StoreUser | null> {
+  const admin = await getAdminAuthUser();
+  if (admin) return admin;
   const customer = await getCustomerAuthState();
   if (customer.user) return customer.user;
   // An expired/revoked native cookie must not switch the browser into a signed-in platform owner.

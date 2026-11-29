@@ -108,6 +108,32 @@ export const customerAuthLimits = sqliteTable("customer_auth_limits", {
   expiresAt: integer("expires_at").notNull(),
 }, t => [index("customer_auth_limits_expiry_idx").on(t.expiresAt), check("customer_auth_attempts_positive", sql`${t.attempts} > 0`)]);
 
+// Native owner credentials are deliberately separate from customer credentials.
+// No email match can change customer roles or attach credentials to the owner.
+export const adminCredentials = sqliteTable("admin_credentials", {
+  userId: text("user_id").primaryKey().references(() => users.id, { onDelete: "cascade" }),
+  emailNormalized: text("email_normalized").notNull(),
+  passwordHash: text("password_hash").notNull(),
+  version: integer("version").notNull().default(1),
+  createdAt: integer("created_at").notNull(),
+  updatedAt: integer("updated_at").notNull(),
+}, t => [uniqueIndex("admin_email_unique").on(t.emailNormalized), check("admin_auth_version_positive", sql`${t.version} > 0`)]);
+
+export const adminSessions = sqliteTable("admin_sessions", {
+  tokenHash: text("token_hash").primaryKey(),
+  userId: text("user_id").notNull().references(() => adminCredentials.userId, { onDelete: "cascade" }),
+  credentialVersion: integer("credential_version").notNull(),
+  createdAt: integer("created_at").notNull(),
+  expiresAt: integer("expires_at").notNull(),
+}, t => [index("admin_sessions_user_idx").on(t.userId), index("admin_sessions_expiry_idx").on(t.expiresAt)]);
+
+export const adminSetupUses = sqliteTable("admin_setup_uses", {
+  tokenHash: text("token_hash").primaryKey(),
+  claimId: text("claim_id").notNull(),
+  userId: text("user_id").notNull().references(() => users.id, { onDelete: "cascade" }),
+  createdAt: integer("created_at").notNull(),
+}, t => [uniqueIndex("admin_setup_claim_unique").on(t.claimId)]);
+
 // Administrative history and idempotency claims share the same atomic D1 transaction
 // as wallet/refund mutations. Null request keys are allowed for ordinary edits.
 export const adminAudit = sqliteTable("store_admin_audit", {

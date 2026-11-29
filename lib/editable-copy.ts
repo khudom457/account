@@ -1310,12 +1310,6 @@ export const EDITABLE_COPY: EditableCopyEntry[] = [
     "group": "Sign in and registration"
   },
   {
-    "key": "Customer sign-in",
-    "km": "ចូលគណនីអតិថិជន",
-    "en": "Customer sign-in",
-    "group": "Sign in and registration"
-  },
-  {
     "key": "Email",
     "km": "អ៊ីមែល",
     "en": "Email",
@@ -1364,12 +1358,6 @@ export const EDITABLE_COPY: EditableCopyEntry[] = [
     "group": "Sign in and registration"
   },
   {
-    "key": "Opening administrator sign-in…",
-    "km": "កំពុងបើកការចូលជាអ្នកគ្រប់គ្រង…",
-    "en": "Opening administrator sign-in…",
-    "group": "Sign in and registration"
-  },
-  {
     "key": "Password",
     "km": "ពាក្យសម្ងាត់",
     "en": "Password",
@@ -1394,18 +1382,6 @@ export const EDITABLE_COPY: EditableCopyEntry[] = [
     "group": "Sign in and registration"
   },
   {
-    "key": "Sign in as Admin with ChatGPT",
-    "km": "ចូលជាអ្នកគ្រប់គ្រងតាម ChatGPT",
-    "en": "Sign in as Admin with ChatGPT",
-    "group": "Sign in and registration"
-  },
-  {
-    "key": "Signing in as a customer?",
-    "km": "ចង់ចូលជាអតិថិជន?",
-    "en": "Signing in as a customer?",
-    "group": "Sign in and registration"
-  },
-  {
     "key": "Signing in…",
     "km": "កំពុងចូលគណនី…",
     "en": "Signing in…",
@@ -1415,6 +1391,12 @@ export const EDITABLE_COPY: EditableCopyEntry[] = [
     "key": "Storefront",
     "km": "ទំព័រហាង",
     "en": "Storefront",
+    "group": "Sign in and registration"
+  },
+  {
+    "key": "Use your email and store password to manage your store on any device.",
+    "km": "ប្រើអ៊ីមែល និងពាក្យសម្ងាត់ហាងរបស់អ្នក ដើម្បីចូលគ្រប់គ្រងពីឧបករណ៍ណាក៏បាន។",
+    "en": "Use your email and store password to manage your store on any device.",
     "group": "Sign in and registration"
   },
   {

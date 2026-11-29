@@ -6,6 +6,7 @@ import { LanguageSwitcher, useLocale } from "./locale-provider";
 import { money, type AdminAuditEntry, type Bootstrap, type InventoryItem, type Order, type Product, type StoreUser, type Ticket, type Topup } from "@/lib/store-types";
 import { resolveStoreContent, safeContentUrl } from "@/lib/store-content";
 import AdminSettingsEditor from "./admin-settings-editor";
+import { AdminPasswordPanel } from "./admin-access";
 import "@/app/admin-workspace.css";
 
 export type AdminMutation = (input: Record<string, unknown>, message?: string) => Promise<any>;
@@ -21,6 +22,7 @@ const NAV = [
   ["admin-support", "សំណើជំនួយ", "Support", MessageCircle],
   ["admin-settings", "កែរូបរាង និងខ្លឹមសារ", "Store editor", Settings],
   ["admin-audit", "ប្រវត្តិកែប្រែ", "Activity log", History],
+  ["admin-security", "គណនី និងពាក្យសម្ងាត់", "Account and password", ShieldCheck],
 ] as const;
 const short = (id: string) => id.replace(/^[a-z]+_/, "").slice(0, 8).toUpperCase();
 const date = (value: string, lang: "km" | "en") => new Intl.DateTimeFormat(lang === "km" ? "km-KH" : "en-GB", { dateStyle: "medium", timeStyle: "short", timeZone: "Asia/Phnom_Penh" }).format(new Date(value));
@@ -60,6 +62,7 @@ export default function AdminWorkspace(props: Props) {
         {view === "admin-support" && <Support tickets={admin.tickets} mutate={mutate} busy={busy} />}
         {view === "admin-settings" && <AdminSettingsEditor settings={data.settings} mutate={mutate} busy={busy} onDirtyChange={setEditorDirty} />}
         {view === "admin-audit" && <Audit entries={admin.audit || []} />}
+        {view === "admin-security" && <AdminPasswordPanel user={data.user} />}
       </main>
       <footer className="ad-footer"><span>© {new Date().getFullYear()} {data.settings.storeName}</span><span>{t("សមតុល្យ និងការបញ្ជាទិញសាកល្បង · USD", "Demo balances and orders · USD")}</span></footer>
     </div>

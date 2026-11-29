@@ -1,10 +1,11 @@
 "use client";
 
 import { useEffect, useState, type FormEvent, type CSSProperties } from "react";
-import { CheckCircle2, Eye, EyeOff, Loader2, LogIn, ShieldCheck, Store, UserRound } from "lucide-react";
+import { CheckCircle2, Eye, EyeOff, Loader2, LogIn, Store, UserRound } from "lucide-react";
 import type { Bootstrap } from "@/lib/store-types";
 import { resolveStoreContent, safeContentUrl } from "@/lib/store-content";
 import { LanguageSwitcher, useLocale } from "@/components/locale-provider";
+import { AdminLoginForm } from "./admin-access";
 import "@/app/reference-auth.css";
 
 type ReferenceAuthCardProps = {
@@ -24,7 +25,6 @@ export default function ReferenceAuthCard({ data, view, navigate, explore }: Ref
   const brandStyle = { "--store-primary": content.branding.primaryColor, "--store-background": content.branding.pageBackground, "--store-text": content.branding.textColor, "--store-radius": `${content.branding.cornerRadius}px` } as CSSProperties;
   const feedback = (message: string) => {
     const messages: Record<string, string> = {
-      "Unable to start administrator sign-in. Please try again.": "មិនអាចចាប់ផ្ដើមការចូលជាអ្នកគ្រប់គ្រងបាន។ សូមព្យាយាមម្ដងទៀត។",
       "Unable to connect. Please try again.": "មិនអាចភ្ជាប់បាន។ សូមព្យាយាមម្ដងទៀត។",
       "Enter a name between 1 and 100 characters.": "សូមបញ្ចូលឈ្មោះពី ១ ដល់ ១០០ តួអក្សរ។",
       "Enter a valid email address.": "សូមបញ្ចូលអាសយដ្ឋានអ៊ីមែលឱ្យបានត្រឹមត្រូវ។",
@@ -36,7 +36,7 @@ export default function ReferenceAuthCard({ data, view, navigate, explore }: Ref
     return messages[message] ? t(messages[message], message) : translateMessage(message);
   };
   const register = view === "register";
-  const ownerEntry = view.startsWith("admin") && !data.user;
+  const ownerEntry = view.startsWith("admin") && data.user?.role !== "admin";
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -48,25 +48,6 @@ export default function ReferenceAuthCard({ data, view, navigate, explore }: Ref
   const [pending, setPending] = useState(false);
   const title = ownerEntry ? t("ចូលគ្រប់គ្រងហាង", "Administrator sign-in") : register ? t("បង្កើតគណនីអតិថិជន", "Create a customer account") : t("ចូលគណនី", "Sign in");
   const clearError = () => { setError(""); setInvalidField(""); };
-
-  const signInAsOwner = async () => {
-    if (pending) return;
-    clearError();
-    setPending(true);
-    try {
-      const response = await fetch("/api/auth", {
-        method: "POST", credentials: "same-origin", headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ action: "logout" }),
-      });
-      const body = await response.json().catch(() => null) as { ok?: boolean; error?: string } | null;
-      if (!response.ok || !body?.ok) throw new Error(body?.error || "Unable to start administrator sign-in. Please try again.");
-      // This explicit owner sign-in clears the native session without signing out the platform identity.
-      window.location.assign("/signin-with-chatgpt?return_to=%2Fadmin");
-    } catch (failure) {
-      setError(failure instanceof Error ? failure.message : "Unable to connect. Please try again.");
-      setPending(false);
-    }
-  };
 
   const submit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
@@ -105,14 +86,10 @@ export default function ReferenceAuthCard({ data, view, navigate, explore }: Ref
       <section className="reference-auth-card" aria-labelledby="reference-auth-title">
         <a className="reference-auth-brand" href="/" target="_top" aria-label={t("ទំព័រហាង", "Storefront")}><img src={logo} width={40} height={40} alt="" onError={() => setLogoFailed(true)} /><span>{data.settings.storeName || "SOAHOEM"}</span></a>
         <h1 id="reference-auth-title">{title}</h1>
-        <p className="reference-auth-intro">{data.user ? t("អ្នកបានចូលគណនីរួចហើយ។ អាចបើកព័ត៌មានគណនីរបស់អ្នកបាន។", "You are already signed in. Open your profile to view your account.") : ownerEntry ? t("សម្រាប់ម្ចាស់ហាងដែលមានសិទ្ធិគ្រប់គ្រងប្រព័ន្ធ។", "For the store owner with administrator access.") : register ? t("បង្កើតគណនីជាមួយអ៊ីមែលរបស់អ្នក ដើម្បីទិញទំនិញ និងរក្សាទុកប្រវត្តិការបញ្ជាទិញ។", "Create an account with your email to shop and save your order history.") : t("សូមបញ្ចូលអ៊ីមែល និងពាក្យសម្ងាត់ ដើម្បីបន្តទៅគណនីរបស់អ្នក។", "Enter your email and password to continue to your account.")}</p>
-        {data.user ? <>
+        <p className="reference-auth-intro">{ownerEntry ? t("ប្រើអ៊ីមែល និងពាក្យសម្ងាត់ហាងរបស់អ្នក ដើម្បីចូលគ្រប់គ្រងពីឧបករណ៍ណាក៏បាន។", "Use your email and store password to manage your store on any device.") : data.user ? t("អ្នកបានចូលគណនីរួចហើយ។ អាចបើកព័ត៌មានគណនីរបស់អ្នកបាន។", "You are already signed in. Open your profile to view your account.") : register ? t("បង្កើតគណនីជាមួយអ៊ីមែលរបស់អ្នក ដើម្បីទិញទំនិញ និងរក្សាទុកប្រវត្តិការបញ្ជាទិញ។", "Create an account with your email to shop and save your order history.") : t("សូមបញ្ចូលអ៊ីមែល និងពាក្យសម្ងាត់ ដើម្បីបន្តទៅគណនីរបស់អ្នក។", "Enter your email and password to continue to your account.")}</p>
+        {ownerEntry ? <AdminLoginForm /> : data.user ? <>
           <div className="reference-auth-signed-in"><CheckCircle2 size={19} /><div><strong>{data.user.name}</strong><span>{data.user.email}</span></div></div>
           <button type="button" className="reference-auth-primary" onClick={() => navigate("profile")}><UserRound size={18} />{t("បើកគណនីរបស់ខ្ញុំ", "Open my account")}</button>
-        </> : ownerEntry ? <>
-          <button className="reference-auth-primary" type="button" onClick={signInAsOwner} disabled={pending} aria-busy={pending}>{pending ? <Loader2 className="reference-auth-spin" size={18} /> : <ShieldCheck size={18} />}{pending ? t("កំពុងបើកការចូលជាអ្នកគ្រប់គ្រង…", "Opening administrator sign-in…") : t("ចូលជាអ្នកគ្រប់គ្រងតាម ChatGPT", "Sign in as Admin with ChatGPT")}</button>
-          {error && <p className="reference-auth-error" id="reference-auth-error" role="alert">{feedback(error)}</p>}
-          <div className="reference-auth-switch"><span>{t("ចង់ចូលជាអតិថិជន?", "Signing in as a customer?")}</span><a href="/login" target="_top">{t("ចូលគណនីអតិថិជន", "Customer sign-in")}</a></div>
         </> : <>
           <form className="reference-auth-form" onSubmit={submit} noValidate aria-busy={pending}>
             {register && <div className="reference-auth-field"><label htmlFor="reference-auth-name">{t("ឈ្មោះ", "Name")}</label><input id="reference-auth-name" name="name" type="text" autoComplete="name" value={name} onChange={event => { setName(event.target.value); clearError(); }} required maxLength={100} disabled={pending} aria-invalid={invalidField === "name"} aria-describedby={invalidField === "name" ? "reference-auth-error" : undefined} placeholder={t("ឈ្មោះរបស់អ្នក", "Your name")} /></div>}

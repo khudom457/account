@@ -183,7 +183,7 @@ export function ReferenceProfile({ data, mutate, busy, preview = false }: Refere
     if (newPassword !== confirmation) { invalid("raf-confirm-password", "The passwords do not match. Please check them again."); return; }
     setPasswordSubmitting(true);
     try {
-      const response = await fetch("/api/auth", { method: "POST", credentials: "same-origin", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ action: "password.change", currentPassword, newPassword }) });
+      const response = await fetch(data.user?.role === "admin" ? "/api/admin-auth" : "/api/auth", { method: "POST", credentials: "same-origin", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ action: "password.change", currentPassword, newPassword }) });
       const body = await response.json().catch(() => null) as { ok?: boolean; error?: string } | null;
       if (!response.ok || !body?.ok) throw new Error(body?.error || "Unable to change your password. Please try again.");
       setCurrentPassword(""); setNewPassword(""); setConfirmation("");
