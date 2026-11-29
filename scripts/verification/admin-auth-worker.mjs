@@ -102,6 +102,10 @@ try {
   const initial = await bootstrap(guest);
   assert.equal(initial.user, null);
   assert.equal(initial.admin, undefined);
+  const staleCookie = client(`__Host-soahoem_session=${randomBytes(32).toString('base64url')}`);
+  const initialWithStaleCookie = await bootstrap(staleCookie);
+  assert.deepEqual(initialWithStaleCookie.products, initial.products);
+  assert.equal(initialWithStaleCookie.user, null);
   assert.equal(JSON.stringify(initial).includes(setupHash), false);
   assert.equal(JSON.stringify(initial).includes(setupToken), false);
   await admin(guest, { action: 'setup', email: adminEmail, password }, 403);
@@ -301,7 +305,8 @@ try {
   assert.equal(delegatedUser.role, 'admin');
   assert.equal(delegatedUser.isStoreOwner, false);
   assert.notEqual(delegatedUser.id, ownerId);
-  assert.equal((await db.prepare('SELECT granted_by FROM admin_credentials WHERE user_id=?').bind(delegatedUser.id).first()).granted_by, ownerId);
+  const grant = await db.prepare('SELECT value FROM store_settings WHERE key=?').bind(`admin_grant:${delegatedUser.id}`).first();
+  assert.equal(grant.value, ownerId);
   await expect(delegate, '/api/store', { action: 'admin.settings.save', settings: { storeName: 'Delegated fixture' } });
   assert.equal((await bootstrap(owner)).settings.storeName, 'Delegated fixture');
   await admin(delegate, { ...add, currentPassword: delegatePassword, email: 'unauthorized@example.test' }, 403);

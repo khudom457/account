@@ -11,13 +11,15 @@ type Row = Record<string, unknown>;
 type AdminSession = { user: StoreUser; tokenHash: string; version: number; passwordHash: string };
 const authHeaders = { "Cache-Control": "no-store, private", "X-Content-Type-Options": "nosniff", "Referrer-Policy": "no-referrer" };
 const ownerIdQuery = "SELECT value FROM store_settings WHERE key='owner_user_id'";
+const adminGrantPrefix = "admin_grant:";
 const ownerPredicate = `u.role='admin' AND u.id=(${ownerIdQuery})`;
-// Existing owner credentials have no grant. A delegated credential is valid
-// only while the administrator who granted it is the active store owner.
-const adminPredicate = `u.role='admin' AND COALESCE(c.granted_by,u.id)=(${ownerIdQuery})
-  AND (c.granted_by IS NULL OR (c.granted_by<>u.id AND EXISTS(
-    SELECT 1 FROM store_users grantor WHERE grantor.id=c.granted_by AND grantor.role='admin'
-  )))`;
+// Store grants alongside the durable owner binding. A delegated account is
+// valid only while the administrator who created it is the active owner.
+const adminPredicate = `u.role='admin' AND (u.id=(${ownerIdQuery}) OR EXISTS(
+  SELECT 1 FROM store_settings grant_setting
+  JOIN store_users grantor ON grantor.id=grant_setting.value AND grantor.role='admin'
+  WHERE grant_setting.key='${adminGrantPrefix}'||u.id AND grantor.id=(${ownerIdQuery})
+))`;
 function database(): D1Database { if (!env.DB) throw new CustomerAuthError("Account storage is unavailable. Please try again.", 503); return env.DB; }
 function loginError() { return new CustomerAuthError("Email or password is incorrect.", 401); }
 function setupError() { return new CustomerAuthError("The administrator setup link is invalid, expired, or already used.", 403); }
@@ -33,10 +35,10 @@ async function sessionFromHeaders(headers: Headers, url?: URL): Promise<AdminSes
   const token = readSessionToken(headers, url);
   if (!token) return null;
   const tokenHash = await digest(token);
-  const row = await database().prepare(`SELECT u.*,c.email_normalized,c.password_hash,c.version,c.granted_by FROM admin_sessions s JOIN admin_credentials c ON c.user_id=s.user_id AND c.version=s.credential_version JOIN store_users u ON u.id=s.user_id WHERE s.token_hash=? AND s.expires_at>? AND ${adminPredicate}`).bind(tokenHash, Date.now()).first<Row>();
+  const row = await database().prepare(`SELECT u.*,c.email_normalized,c.password_hash,c.version,u.id=(${ownerIdQuery}) AS is_store_owner FROM admin_sessions s JOIN admin_credentials c ON c.user_id=s.user_id AND c.version=s.credential_version JOIN store_users u ON u.id=s.user_id WHERE s.token_hash=? AND s.expires_at>? AND ${adminPredicate}`).bind(tokenHash, Date.now()).first<Row>();
   if (!row) return null;
   return {
-    user: { id: String(row.id), name: String(row.name), email: String(row.email_normalized), role: "admin", authProvider: "password", isStoreOwner: row.granted_by === null, balanceCents: Number(row.balance_cents), createdAt: String(row.created_at) },
+    user: { id: String(row.id), name: String(row.name), email: String(row.email_normalized), role: "admin", authProvider: "password", isStoreOwner: row.is_store_owner === 1, balanceCents: Number(row.balance_cents), createdAt: String(row.created_at) },
     tokenHash, version: Number(row.version), passwordHash: String(row.password_hash),
   };
 }
@@ -224,13 +226,15 @@ async function addAdmin(request: Request, input: Row): Promise<Response> {
         SELECT ?,?,?,'admin',0,? FROM store_users u
         JOIN admin_credentials c ON c.user_id=u.id
         JOIN admin_sessions s ON s.user_id=u.id AND s.credential_version=c.version
-        WHERE u.id=? AND ${ownerPredicate} AND c.granted_by IS NULL AND c.version=?
+        WHERE u.id=? AND ${ownerPredicate} AND c.version=?
         AND s.token_hash=? AND s.expires_at>?`).bind(id, email.split("@")[0].slice(0,100), email, date, session.user.id, session.version, session.tokenHash, at),
-      db.prepare(`INSERT INTO admin_credentials(user_id,granted_by,email_normalized,password_hash,version,created_at,updated_at)
-        SELECT id,?,?,?,1,?,? FROM store_users WHERE id=?`).bind(session.user.id, email, passwordHash, at, at, id),
+      db.prepare(`INSERT INTO admin_credentials(user_id,email_normalized,password_hash,version,created_at,updated_at)
+        SELECT id,?,?,1,?,? FROM store_users WHERE id=?`).bind(email, passwordHash, at, at, id),
+      db.prepare(`INSERT INTO store_settings(key,value)
+        SELECT ?,? FROM admin_credentials WHERE user_id=?`).bind(adminGrantPrefix + id, session.user.id, id),
       db.prepare(`INSERT INTO store_admin_audit(id,actor_id,action,target_id,summary,details_json,created_at)
-        SELECT ?,granted_by,'admin.auth.add',user_id,'Administrator account added.','{}',?
-        FROM admin_credentials WHERE user_id=?`).bind(`audit_${crypto.randomUUID().replaceAll("-", "")}`, date, id),
+        SELECT ?,?,'admin.auth.add',user_id,'Administrator account added.','{}',?
+        FROM admin_credentials WHERE user_id=?`).bind(`audit_${crypto.randomUUID().replaceAll("-", "")}`, session.user.id, date, id),
     ]);
   } catch (error) {
     if (await adminEmailExists(db, email)) throw emailInUse();
